@@ -1,0 +1,47 @@
+use crate::helpers;
+use std::time::Duration;
+use tower_rate_limit_redis::RateLimitLayer;
+
+#[tokio::test]
+#[should_panic]
+async fn limit_is_zero() {
+    RateLimitLayer::builder()
+        .conn(helpers::new_redis_conn().await)
+        .limit(0)
+        .per(Duration::from_millis(1))
+        .key("")
+        .build();
+}
+
+#[tokio::test]
+#[should_panic]
+async fn window_is_zero() {
+    RateLimitLayer::builder()
+        .conn(helpers::new_redis_conn().await)
+        .limit(1)
+        .per(Duration::from_millis(0))
+        .key("")
+        .build();
+}
+
+#[tokio::test]
+#[should_panic]
+async fn window_is_shorter_than_one_ms() {
+    RateLimitLayer::builder()
+        .conn(helpers::new_redis_conn().await)
+        .limit(1)
+        .per(Duration::from_nanos(999))
+        .key("")
+        .build();
+}
+
+#[tokio::test]
+#[should_panic]
+async fn window_is_loner_than_u32_max() {
+    RateLimitLayer::builder()
+        .conn(helpers::new_redis_conn().await)
+        .limit(1)
+        .per(Duration::from_millis(u32::MAX as u64 + 1))
+        .key("")
+        .build();
+}
