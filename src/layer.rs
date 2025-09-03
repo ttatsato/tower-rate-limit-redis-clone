@@ -1,21 +1,27 @@
-use crate::{service::RateLimit, store::Store};
+use crate::{KeyExtractor, service::RateLimit, store::Store};
 use buildstructor::buildstructor;
 use redis::aio::MultiplexedConnection;
 use std::time::Duration;
 use tower::Layer;
 
 #[derive(Debug, Clone)]
-pub struct RateLimitLayer {
+pub struct RateLimitLayer<K>
+where
+    K: KeyExtractor,
+{
     store: Store,
     limit: u16,
     window: u32,
-    key: String,
+    key_extractor: K,
 }
 
 #[buildstructor]
-impl RateLimitLayer {
+impl<K> RateLimitLayer<K>
+where
+    K: KeyExtractor,
+{
     #[builder(visibility = "pub")]
-    fn new(conn: MultiplexedConnection, limit: u16, per: Duration, key: String) -> Self {
+    fn new(conn: MultiplexedConnection, limit: u16, per: Duration, key_extractor: K) -> Self {
         assert!(limit > 0, "limit cannot be 0");
         let window = per.as_millis();
         assert!(
@@ -32,13 +38,16 @@ impl RateLimitLayer {
                     Duration::from_millis(u32::MAX.into())
                 )
             }),
-            key,
+            key_extractor,
         }
     }
 }
 
-impl<S> Layer<S> for RateLimitLayer {
-    type Service = RateLimit<S>;
+impl<S, K> Layer<S> for RateLimitLayer<K>
+where
+    K: KeyExtractor,
+{
+    type Service = RateLimit<S, K>;
 
     fn layer(&self, inner: S) -> Self::Service {
         RateLimit::new(
@@ -46,7 +55,7 @@ impl<S> Layer<S> for RateLimitLayer {
             self.limit,
             self.window,
             self.store.clone(),
-            self.key.clone(),
+            self.key_extractor.clone(),
         )
     }
 }

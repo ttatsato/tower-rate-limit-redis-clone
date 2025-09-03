@@ -1,5 +1,6 @@
-use redis::RedisResult;
 use redis::aio::MultiplexedConnection;
+use redis::{RedisResult, ToRedisArgs};
+use std::fmt::Debug;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Store {
@@ -11,12 +12,15 @@ impl Store {
         Self { conn }
     }
 
-    pub(crate) async fn query(
+    pub(crate) async fn query<K>(
         &mut self,
-        key: String,
+        key: K,
         prev: u128,
         curr: u128,
-    ) -> RedisResult<(Option<u16>, Option<u16>)> {
+    ) -> RedisResult<(Option<u16>, Option<u16>)>
+    where
+        K: ToRedisArgs,
+    {
         redis::cmd("HMGET")
             .arg(&key)
             .arg(&[prev, curr])
@@ -24,12 +28,15 @@ impl Store {
             .await
     }
 
-    pub(crate) async fn increment(
+    pub(crate) async fn increment<K>(
         &mut self,
-        key: String,
+        key: K,
         curr_window: u128,
         window_size: u32,
-    ) -> RedisResult<()> {
+    ) -> RedisResult<()>
+    where
+        K: ToRedisArgs,
+    {
         redis::pipe()
             .cmd("HINCRBY")
             .arg(&key)

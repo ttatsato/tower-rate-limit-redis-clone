@@ -1,9 +1,8 @@
-use axum::{Router, routing::get};
-use http::StatusCode;
+use axum::{Router, body::Body, routing::get};
+use http::{Request, StatusCode};
 use redis::aio::MultiplexedConnection;
-use reqwest::Response;
 use tokio::sync::OnceCell;
-use tower_rate_limit_redis::RateLimitLayer;
+use tower_rate_limit_redis::{KeyExtractor, RateLimitLayer};
 
 static REDIS_CLIENT: OnceCell<redis::Client> = OnceCell::const_new();
 
@@ -24,7 +23,10 @@ pub struct TestClient {
     client: reqwest::Client,
 }
 
-pub async fn start_app(rate_limit_layer: RateLimitLayer) -> TestClient {
+pub async fn start_app<K>(rate_limit_layer: RateLimitLayer<K>) -> TestClient
+where
+    K: KeyExtractor<ErrorBody = Body> + Send + Sync + 'static,
+{
     let router = Router::new()
         .route("/", get(|| async { StatusCode::NO_CONTENT }))
         .layer(rate_limit_layer);
@@ -39,11 +41,31 @@ pub async fn start_app(rate_limit_layer: RateLimitLayer) -> TestClient {
 }
 
 impl TestClient {
-    pub async fn get(&self) -> Response {
+    pub async fn get(&self) -> reqwest::Response {
         self.client
             .get(format!("http://localhost:{}", self.port))
             .send()
             .await
             .expect("Failed to execute request")
+    }
+}
+
+#[derive(Clone)]
+pub struct StrKeyExtractor {
+    key: String,
+}
+
+impl StrKeyExtractor {
+    pub fn new(key: String) -> Self {
+        StrKeyExtractor { key }
+    }
+}
+
+impl KeyExtractor for StrKeyExtractor {
+    type Key = String;
+    type ErrorBody = Body;
+
+    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+        Ok(self.key.clone())
     }
 }

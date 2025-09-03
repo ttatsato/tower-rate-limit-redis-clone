@@ -1,4 +1,4 @@
-use crate::{future::ResponseFuture, store::Store};
+use crate::{KeyExtractor, future::ResponseFuture, store::Store};
 use http::{Request, Response};
 use std::{
     task::{Context, Poll},
@@ -7,34 +7,42 @@ use std::{
 use tower::Service;
 
 #[derive(Debug, Clone)]
-pub struct RateLimit<S> {
+pub struct RateLimit<S, K>
+where
+    K: KeyExtractor,
+{
     inner: S,
     limit: u16,
     window: u32,
     store: Store,
-    key: String,
+    key_extractor: K,
 }
 
-impl<S> RateLimit<S> {
-    pub(crate) fn new(inner: S, limit: u16, window: u32, store: Store, key: String) -> Self {
+impl<S, K> RateLimit<S, K>
+where
+    K: KeyExtractor,
+{
+    pub(crate) fn new(inner: S, limit: u16, window: u32, store: Store, key_extractor: K) -> Self {
         RateLimit {
             inner,
             limit,
             window,
             store,
-            key,
+            key_extractor,
         }
     }
 }
 
-impl<S, ReqBody, ResBody> Service<Request<ReqBody>> for RateLimit<S>
+impl<S, K, ReqBody, ResBody> Service<Request<ReqBody>> for RateLimit<S, K>
 where
     S: Service<Request<ReqBody>, Response = Response<ResBody>>,
+    K: KeyExtractor<ErrorBody = ResBody>,
+    for<'a> K::Key: 'a,
     ResBody: Default,
 {
     type Response = S::Response;
     type Error = S::Error;
-    type Future = ResponseFuture<S::Future>;
+    type Future = ResponseFuture<S::Future, K::ErrorBody>;
 
     #[inline]
     fn poll_ready(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), Self::Error>> {
@@ -42,6 +50,11 @@ where
     }
 
     fn call(&mut self, req: Request<ReqBody>) -> Self::Future {
+        let key = match self.key_extractor.extract(&req) {
+            Ok(key) => key,
+            Err(res) => return ResponseFuture::ready(res),
+        };
+
         let now = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .expect("now is earlier than UNIX_EPOCH??")
@@ -52,16 +65,16 @@ where
         let prev_ratio = 1.0 - (now - curr_window) as f64 / self.window as f64;
         let query_future = {
             let mut store = self.store.clone();
-            let key = self.key.clone();
+            let key = key.clone();
             Box::pin(async move { store.query(key, prev_window, curr_window).await })
         };
         let increment_future = {
             let mut store = self.store.clone();
             let window = self.window;
-            let key = self.key.clone();
+            let key = key.clone();
             Box::pin(async move { store.increment(key, curr_window, window).await })
         };
-        ResponseFuture::new(
+        ResponseFuture::pending(
             self.inner.call(req),
             query_future,
             increment_future,
