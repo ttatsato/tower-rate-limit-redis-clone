@@ -16,19 +16,28 @@ where
     window: u32,
     store: Store,
     key_extractor: K,
+    fail_open: bool,
 }
 
 impl<S, K> RateLimit<S, K>
 where
     K: KeyExtractor,
 {
-    pub(crate) fn new(inner: S, limit: u16, window: u32, store: Store, key_extractor: K) -> Self {
+    pub(crate) fn new(
+        inner: S,
+        limit: u16,
+        window: u32,
+        store: Store,
+        key_extractor: K,
+        fail_open: bool,
+    ) -> Self {
         RateLimit {
             inner,
             limit,
             window,
             store,
             key_extractor,
+            fail_open,
         }
     }
 }
@@ -80,6 +89,7 @@ where
             increment_future,
             self.limit,
             prev_ratio,
+            self.fail_open,
         )
     }
 }

@@ -1,6 +1,6 @@
 use http::{Response, StatusCode};
 use pin_project::pin_project;
-use redis::RedisFuture;
+use redis::{ErrorKind, RedisError, RedisFuture};
 use std::{
     pin::Pin,
     task::{Context, Poll},
@@ -20,6 +20,7 @@ pub enum ResponseFuture<F, ErrorBody> {
         increment_future: Option<IncrementFuture>,
         limit: u16,
         prev_ratio: f64,
+        fail_open: bool,
     },
     Ready(Option<Response<ErrorBody>>),
 }
@@ -35,6 +36,7 @@ impl<F, ErrorBody> ResponseFuture<F, ErrorBody> {
         increment_future: IncrementFuture,
         limit: u16,
         prev_ratio: f64,
+        fail_open: bool,
     ) -> Self {
         Self::Pending {
             inner,
@@ -42,6 +44,7 @@ impl<F, ErrorBody> ResponseFuture<F, ErrorBody> {
             increment_future: Some(increment_future),
             limit,
             prev_ratio,
+            fail_open,
         }
     }
 }
@@ -64,6 +67,7 @@ where
                 mut increment_future,
                 limit,
                 prev_ratio,
+                fail_open,
             } => {
                 if increment_future.is_some() {
                     match query_future.poll(cx) {
@@ -79,10 +83,14 @@ where
                                 return Poll::Ready(Ok(res));
                             }
                         }
-                        Poll::Ready(Err(_)) => {
-                            let mut res = Response::new(B::default());
-                            *res.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
-                            return Poll::Ready(Ok(res));
+                        Poll::Ready(Err(e)) => {
+                            if *fail_open && should_fail_open(&e) {
+                                tokio::spawn(increment_future.take().unwrap());
+                            } else {
+                                let mut res = Response::new(B::default());
+                                *res.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
+                                return Poll::Ready(Ok(res));
+                            }
                         }
                         Poll::Pending => return Poll::Pending,
                     }
@@ -92,4 +100,23 @@ where
             }
         }
     }
+}
+
+fn should_fail_open(err: &RedisError) -> bool {
+    matches!(
+        err.kind(),
+        ErrorKind::IoError
+            | ErrorKind::ClusterDown
+            | ErrorKind::MasterDown
+            | ErrorKind::BusyLoadingError
+            | ErrorKind::ClusterConnectionNotFound
+            | ErrorKind::NoValidReplicasFoundBySentinel
+            | ErrorKind::MasterNameNotFoundBySentinel
+            | ErrorKind::EmptySentinelList
+            | ErrorKind::TryAgain
+            | ErrorKind::Ask
+            | ErrorKind::Moved
+            | ErrorKind::ResponseError
+            | ErrorKind::ParseError
+    )
 }

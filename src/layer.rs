@@ -13,6 +13,7 @@ where
     limit: u16,
     window: u32,
     key_extractor: K,
+    fail_open: bool,
 }
 
 #[buildstructor]
@@ -21,7 +22,13 @@ where
     K: KeyExtractor,
 {
     #[builder(visibility = "pub")]
-    fn new(conn: MultiplexedConnection, limit: u16, per: Duration, key_extractor: K) -> Self {
+    fn new(
+        conn: MultiplexedConnection,
+        limit: u16,
+        per: Duration,
+        key_extractor: K,
+        fail_open: Option<bool>,
+    ) -> Self {
         assert!(limit > 0, "limit cannot be 0");
         let window = per.as_millis();
         assert!(
@@ -39,6 +46,7 @@ where
                 )
             }),
             key_extractor,
+            fail_open: fail_open.unwrap_or(true),
         }
     }
 }
@@ -56,6 +64,7 @@ where
             self.window,
             self.store.clone(),
             self.key_extractor.clone(),
+            self.fail_open,
         )
     }
 }
