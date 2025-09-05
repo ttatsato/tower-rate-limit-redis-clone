@@ -1,7 +1,6 @@
-use crate::helpers::{self, StrKeyExtractor};
+use crate::helpers::{self, UniqueKeyExtractor};
 use futures::future;
 use http::StatusCode;
-use nanoid::nanoid;
 use std::{thread, time::Duration};
 use tower_rate_limit_redis::RateLimitLayer;
 
@@ -11,7 +10,7 @@ async fn layer_works() {
         .conn(helpers::new_redis_conn().await)
         .limit(u16::MAX)
         .per(Duration::from_millis(1))
-        .key_extractor(StrKeyExtractor::new(nanoid!()))
+        .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helpers::start_app(layer).await;
     let res = client.get().await;
@@ -24,7 +23,7 @@ async fn too_many_requests() {
         .conn(helpers::new_redis_conn().await)
         .limit(2)
         .per(Duration::from_millis(200))
-        .key_extractor(StrKeyExtractor::new(nanoid!()))
+        .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helpers::start_app(layer).await;
 
@@ -49,7 +48,7 @@ async fn requests_refill() {
         .conn(helpers::new_redis_conn().await)
         .limit(2)
         .per(window)
-        .key_extractor(StrKeyExtractor::new(nanoid!()))
+        .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helpers::start_app(layer).await;
 

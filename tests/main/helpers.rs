@@ -1,5 +1,6 @@
 use axum::{Router, body::Body, routing::get};
 use http::{Request, StatusCode};
+use nanoid::nanoid;
 use redis::aio::MultiplexedConnection;
 use tokio::sync::OnceCell;
 use tower_rate_limit_redis::{KeyExtractor, RateLimitLayer};
@@ -51,17 +52,17 @@ impl TestClient {
 }
 
 #[derive(Clone)]
-pub struct StrKeyExtractor {
+pub struct UniqueKeyExtractor {
     key: String,
 }
 
-impl StrKeyExtractor {
-    pub fn new(key: String) -> Self {
-        StrKeyExtractor { key }
+impl UniqueKeyExtractor {
+    pub fn new() -> Self {
+        UniqueKeyExtractor { key: nanoid!() }
     }
 }
 
-impl KeyExtractor for StrKeyExtractor {
+impl KeyExtractor for UniqueKeyExtractor {
     type Key = String;
     type ErrorBody = Body;
 

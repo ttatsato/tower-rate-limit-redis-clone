@@ -1,4 +1,4 @@
-use crate::helpers::{self, StrKeyExtractor};
+use crate::helpers::{self, UniqueKeyExtractor};
 use std::time::Duration;
 use tower_rate_limit_redis::RateLimitLayer;
 
@@ -9,7 +9,7 @@ async fn limit_is_zero() {
         .conn(helpers::new_redis_conn().await)
         .limit(0)
         .per(Duration::from_millis(1))
-        .key_extractor(StrKeyExtractor::new("".to_string()))
+        .key_extractor(UniqueKeyExtractor::new())
         .build();
 }
 
@@ -20,7 +20,7 @@ async fn window_is_zero() {
         .conn(helpers::new_redis_conn().await)
         .limit(1)
         .per(Duration::from_millis(0))
-        .key_extractor(StrKeyExtractor::new("".to_string()))
+        .key_extractor(UniqueKeyExtractor::new())
         .build();
 }
 
@@ -31,7 +31,7 @@ async fn window_is_shorter_than_one_ms() {
         .conn(helpers::new_redis_conn().await)
         .limit(1)
         .per(Duration::from_nanos(999))
-        .key_extractor(StrKeyExtractor::new("".to_string()))
+        .key_extractor(UniqueKeyExtractor::new())
         .build();
 }
 
@@ -42,7 +42,7 @@ async fn window_is_loner_than_u32_max() {
         .conn(helpers::new_redis_conn().await)
         .limit(1)
         .per(Duration::from_millis(u32::MAX as u64 + 1))
-        .key_extractor(StrKeyExtractor::new("".to_string()))
+        .key_extractor(UniqueKeyExtractor::new())
         .build();
 }
 
