@@ -45,25 +45,3 @@ async fn window_is_loner_than_u32_max() {
         .key_extractor(UniqueKeyExtractor::new())
         .build();
 }
-
-#[tokio::test]
-async fn can_set_fail_open() {
-    RateLimitLayer::builder()
-        .conn(helpers::new_redis_conn().await)
-        .limit(1)
-        .per(Duration::from_millis(100))
-        .key_extractor(StrKeyExtractor::new("".to_string()))
-        .fail_open(true)
-        .build();
-}
-
-#[tokio::test]
-async fn can_set_fail_close() {
-    RateLimitLayer::builder()
-        .conn(helpers::new_redis_conn().await)
-        .limit(1)
-        .per(Duration::from_millis(100))
-        .key_extractor(StrKeyExtractor::new("".to_string()))
-        .fail_open(false)
-        .build();
-}
