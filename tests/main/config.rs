@@ -1,4 +1,4 @@
-use crate::helpers::{self, UniqueKeyExtractor};
+use crate::helper::{self, UniqueKeyExtractor};
 use std::time::Duration;
 use tower_rate_limit_redis::RateLimitLayer;
 
@@ -6,7 +6,7 @@ use tower_rate_limit_redis::RateLimitLayer;
 #[should_panic]
 async fn limit_is_zero() {
     RateLimitLayer::builder()
-        .conn(helpers::default_redis_conn().await)
+        .conn(helper::default_redis_conn().await)
         .limit(0)
         .per(Duration::from_millis(1))
         .key_extractor(UniqueKeyExtractor::new())
@@ -17,7 +17,7 @@ async fn limit_is_zero() {
 #[should_panic]
 async fn window_is_zero() {
     RateLimitLayer::builder()
-        .conn(helpers::default_redis_conn().await)
+        .conn(helper::default_redis_conn().await)
         .limit(1)
         .per(Duration::from_millis(0))
         .key_extractor(UniqueKeyExtractor::new())
@@ -28,7 +28,7 @@ async fn window_is_zero() {
 #[should_panic]
 async fn window_is_shorter_than_one_ms() {
     RateLimitLayer::builder()
-        .conn(helpers::default_redis_conn().await)
+        .conn(helper::default_redis_conn().await)
         .limit(1)
         .per(Duration::from_nanos(999))
         .key_extractor(UniqueKeyExtractor::new())
@@ -39,7 +39,7 @@ async fn window_is_shorter_than_one_ms() {
 #[should_panic]
 async fn window_is_loner_than_u32_max() {
     RateLimitLayer::builder()
-        .conn(helpers::default_redis_conn().await)
+        .conn(helper::default_redis_conn().await)
         .limit(1)
         .per(Duration::from_millis(u32::MAX as u64 + 1))
         .key_extractor(UniqueKeyExtractor::new())

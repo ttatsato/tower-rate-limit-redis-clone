@@ -1,0 +1,40 @@
+use podi::{Container, ContainerError};
+use std::convert::Infallible;
+
+pub struct KvContainer {
+    container_name: String,
+    args: Vec<String>,
+}
+
+impl Container for KvContainer {
+    type Error = Infallible;
+
+    fn name(&self, _: podi::Token) -> &str {
+        &self.container_name
+    }
+
+    fn image(&self, _: podi::Token) -> &str {
+        "valkey/valkey:9.0.0-rc1-alpine3.22"
+    }
+
+    fn args(&self, _: podi::Token) -> Vec<&str> {
+        self.args.iter().map(String::as_str).collect()
+    }
+}
+
+impl KvContainer {
+    pub fn new(port: u16) -> Self {
+        Self {
+            container_name: format!("trlr_test_{port}"),
+            args: vec!["--publish".to_string(), format!("{port}:6379")],
+        }
+    }
+
+    pub fn start(&self) -> Result<(), ContainerError<Infallible>> {
+        podi::start(self)
+    }
+
+    pub fn remove(&self) -> Result<(), ContainerError<Infallible>> {
+        podi::stop(self, true)
+    }
+}
