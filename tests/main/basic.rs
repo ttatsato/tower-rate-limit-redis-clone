@@ -7,7 +7,7 @@ use tower_rate_limit_redis::RateLimitLayer;
 #[tokio::test]
 async fn layer_works() {
     let layer = RateLimitLayer::builder()
-        .conn(helpers::new_redis_conn().await)
+        .conn(helpers::default_redis_conn().await)
         .limit(u16::MAX)
         .per(Duration::from_millis(1))
         .key_extractor(UniqueKeyExtractor::new())
@@ -20,7 +20,7 @@ async fn layer_works() {
 #[tokio::test]
 async fn too_many_requests() {
     let layer = RateLimitLayer::builder()
-        .conn(helpers::new_redis_conn().await)
+        .conn(helpers::default_redis_conn().await)
         .limit(2)
         .per(Duration::from_millis(200))
         .key_extractor(UniqueKeyExtractor::new())
@@ -45,7 +45,7 @@ async fn too_many_requests() {
 async fn requests_refill() {
     let window = Duration::from_millis(200);
     let layer = RateLimitLayer::builder()
-        .conn(helpers::new_redis_conn().await)
+        .conn(helpers::default_redis_conn().await)
         .limit(2)
         .per(window)
         .key_extractor(UniqueKeyExtractor::new())

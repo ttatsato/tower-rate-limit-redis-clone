@@ -21,5 +21,6 @@ tower = "0.5.2"
 axum = { version = "0.8.4", default-features = false, features = ["tokio", "http1"] }
 futures = { version = "0.3.31", default-features = false }
 nanoid = "0.4.0"
+podi = "0.2.1"
 reqwest = { version = "0.12.23", default-features = false }
 tokio = { version = "1.47.1", features = ["rt", "macros"] }
