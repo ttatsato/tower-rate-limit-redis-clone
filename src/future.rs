@@ -57,24 +57,29 @@ where
                     if allowed {
                         inner.poll(cx)
                     } else {
-                        let mut res = Response::new(B::default());
-                        *res.status_mut() = StatusCode::TOO_MANY_REQUESTS;
-                        Poll::Ready(Ok(res))
+                        Poll::Ready(Ok(respond(StatusCode::TOO_MANY_REQUESTS)))
                     }
                 }
                 Poll::Ready(Err(e)) => {
                     if *fail_open && should_fail_open(&e) {
                         inner.poll(cx)
                     } else {
-                        let mut res = Response::new(B::default());
-                        *res.status_mut() = StatusCode::INTERNAL_SERVER_ERROR;
-                        Poll::Ready(Ok(res))
+                        Poll::Ready(Ok(respond(StatusCode::INTERNAL_SERVER_ERROR)))
                     }
                 }
                 Poll::Pending => Poll::Pending,
             },
         }
     }
+}
+
+fn respond<B>(status_code: StatusCode) -> Response<B>
+where
+    B: Default,
+{
+    let mut res = Response::new(B::default());
+    *res.status_mut() = status_code;
+    res
 }
 
 fn should_fail_open(err: &RedisError) -> bool {
