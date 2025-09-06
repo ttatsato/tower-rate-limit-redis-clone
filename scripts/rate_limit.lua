@@ -1,24 +1,22 @@
-local now = redis.call("TIME")
-local now_ms = now[1] * 1000 + math.floor(now[2] / 1000)
-local limit = tonumber(ARGV[1])
-local window = tonumber(ARGV[2])
+-- SPDX-License-Identifier: MIT
+-- Modified from https://github.com/rwz/redis-gcra/blob/master/vendor/perform_gcra_ratelimit.lua
+redis.replicate_commands()
+
 local key = KEYS[1]
+local limit = ARGV[1]
+local window = ARGV[2] / 1000
+local emission_interval = window / limit
 
-local curr_window = math.floor(now_ms / window) * window
-local prev_window = curr_window - window
-local prev_ratio = 1 - (now_ms - curr_window) / window
+local now = redis.call("TIME")
+local sep_1_2025 = 1756684800 -- relative epoch to reduce float length; works for ~31.7 years
+now = now[1] - sep_1_2025 + now[2] / 1000 / 1000
+local tat = tonumber(redis.call("GET", key)) or now
+local new_tat = math.max(tat, now) + emission_interval
+local diff = now + window - new_tat
 
-local prev = redis.call("HGET", key, tostring(prev_window))
-local curr = redis.call("HGET", key, tostring(curr_window))
-prev = tonumber(prev) or 0
-curr = tonumber(curr) or 0
-
-local count = prev * prev_ratio + curr
-
-if count < limit then
-    redis.call("HINCRBY", key, curr_window, 1)
-    redis.call("HPEXPIREAT", key, curr_window + 2 * window, "NX", "FIELDS", 1, curr_window)
-    return 1
-else
-    return 0
+if diff < 0 then
+  return 0
 end
+
+redis.call("SET", key, new_tat, "PX", math.ceil((new_tat - now) * 1000))
+return 1

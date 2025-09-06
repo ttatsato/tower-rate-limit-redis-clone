@@ -40,6 +40,6 @@ async fn requests_refill() {
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked_failed(limit, 0, 0).await;
-    tokio::time::sleep(window * 2).await;
+    tokio::time::sleep(window).await;
     client.assert_allowed_blocked_failed(limit, 0, 0).await;
 }
