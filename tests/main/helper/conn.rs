@@ -4,7 +4,7 @@ use std::time::Duration;
 use tokio::sync::OnceCell;
 
 static REDIS_CLIENT: OnceCell<Client> = OnceCell::const_new();
-pub const DEFAULT_REDIS_PORT: u16 = 6379;
+pub const DEFAULT_REDIS_PORT: u16 = 16379;
 
 pub async fn default_redis_conn() -> MultiplexedConnection {
     let client = REDIS_CLIENT
