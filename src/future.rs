@@ -45,7 +45,9 @@ where
         let this = self.project();
 
         match this {
-            ResponseFutureProj::Ready(inner) => Poll::Ready(Ok(inner.take().unwrap())),
+            ResponseFutureProj::Ready(inner) => Poll::Ready(Ok(inner
+                .take()
+                .expect("Completed future should not be polled again"))),
             ResponseFutureProj::Pending {
                 inner,
                 check_future,
