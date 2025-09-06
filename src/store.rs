@@ -12,6 +12,9 @@ pub(crate) struct Store {
     conn: MultiplexedConnection,
 }
 
+// allowed, (remaining if allowed or retry_after otherwise)
+pub(crate) type RateLimitStatus = (bool, u32);
+
 impl Store {
     pub(crate) fn new(conn: MultiplexedConnection) -> Self {
         Self { conn }
@@ -22,7 +25,7 @@ impl Store {
         key: K,
         limit: u16,
         window: u32,
-    ) -> RedisResult<bool>
+    ) -> RedisResult<RateLimitStatus>
     where
         K: ToRedisArgs,
     {

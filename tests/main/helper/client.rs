@@ -43,6 +43,18 @@ impl TestClient {
         );
     }
 
+    pub async fn get_allowed(&self) -> Response {
+        let resp = self.get().await;
+        assert_eq!(resp.status(), StatusCode::NO_CONTENT);
+        resp
+    }
+
+    pub async fn get_blocked(&self) -> Response {
+        let resp = self.get().await;
+        assert_eq!(resp.status(), StatusCode::TOO_MANY_REQUESTS);
+        resp
+    }
+
     async fn get(&self) -> Response {
         self.client
             .get(format!("http://localhost:{}", self.port))

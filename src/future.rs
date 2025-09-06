@@ -1,12 +1,15 @@
-use http::{Response, StatusCode};
+use crate::store::RateLimitStatus;
+use http::{Response, StatusCode, header::RETRY_AFTER};
 use pin_project::pin_project;
 use redis::{ErrorKind, RedisError, RedisFuture};
 use std::{
     pin::Pin,
-    task::{Context, Poll},
+    task::{Context, Poll, ready},
 };
 
-type CheckFuture = RedisFuture<'static, bool>;
+const HEADER_REMAINING: &str = "x-ratelimit-remaining";
+
+type CheckFuture = RedisFuture<'static, RateLimitStatus>;
 
 #[pin_project(project = ResponseFutureProj)]
 pub enum ResponseFuture<F, ErrorBody> {
@@ -53,11 +56,15 @@ where
                 check_future,
                 fail_open,
             } => match check_future.poll(cx) {
-                Poll::Ready(Ok(allowed)) => {
+                Poll::Ready(Ok((allowed, rora))) => {
                     if allowed {
-                        inner.poll(cx)
+                        let mut resp = ready!(inner.poll(cx))?;
+                        resp.headers_mut().insert(HEADER_REMAINING, rora.into());
+                        Poll::Ready(Ok(resp))
                     } else {
-                        Poll::Ready(Ok(respond(StatusCode::TOO_MANY_REQUESTS)))
+                        let mut resp = respond(StatusCode::TOO_MANY_REQUESTS);
+                        resp.headers_mut().insert(RETRY_AFTER, rora.into());
+                        Poll::Ready(Ok(resp))
                     }
                 }
                 Poll::Ready(Err(e)) => {

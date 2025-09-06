@@ -9,6 +9,7 @@ pub use key_extractor::*;
 use axum::{Router, body::Body, routing::get};
 use client::TestClient;
 use http::StatusCode;
+use reqwest::Response;
 use tower_rate_limit_redis::{KeyExtractor, RateLimitLayer};
 
 pub async fn start_app<K>(rate_limit_layer: RateLimitLayer<K>) -> TestClient
@@ -27,4 +28,16 @@ where
 
 pub fn rng() -> u16 {
     rand::random_range(5..=10)
+}
+
+pub fn get_header(resp: Response, header: &str) -> u16 {
+    let value = resp
+        .headers()
+        .get(header)
+        .unwrap_or_else(|| panic!("Missing header {header}"));
+    value
+        .to_str()
+        .unwrap_or_else(|_| panic!("Failed to convert {value:?} to str"))
+        .parse()
+        .unwrap()
 }
