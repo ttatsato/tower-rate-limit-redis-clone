@@ -1,4 +1,4 @@
-use crate::helper::{self, UniqueKeyExtractor};
+use crate::helper::{self, DEFAULT_DURATION, UniqueKeyExtractor};
 use std::time::Duration;
 use tower_rate_limit_redis::RateLimitLayer;
 
@@ -8,7 +8,7 @@ async fn remaining_header_is_correct() {
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
         .limit(limit)
-        .per(Duration::from_millis(100))
+        .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;

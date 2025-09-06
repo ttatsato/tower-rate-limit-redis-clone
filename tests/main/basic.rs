@@ -1,5 +1,4 @@
-use crate::helper::{self, UniqueKeyExtractor};
-use std::time::Duration;
+use crate::helper::{self, DEFAULT_DURATION, UniqueKeyExtractor};
 use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
@@ -7,7 +6,7 @@ async fn layer_works() {
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
         .limit(u16::MAX)
-        .per(Duration::from_millis(1))
+        .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
@@ -21,7 +20,7 @@ async fn too_many_requests() {
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
         .limit(limit)
-        .per(Duration::from_millis(100))
+        .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
@@ -31,11 +30,11 @@ async fn too_many_requests() {
 #[tokio::test]
 async fn requests_refill() {
     let limit = helper::rng();
-    let window = Duration::from_millis(100);
+    let window = DEFAULT_DURATION;
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
         .limit(limit)
-        .per(window)
+        .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;

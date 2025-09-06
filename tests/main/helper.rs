@@ -10,7 +10,10 @@ use axum::{Router, body::Body, routing::get};
 use client::TestClient;
 use http::StatusCode;
 use reqwest::Response;
+use std::time::Duration;
 use tower_rate_limit_redis::{KeyExtractor, RateLimitLayer};
+
+pub const DEFAULT_DURATION: Duration = Duration::from_millis(100);
 
 pub async fn start_app<K>(rate_limit_layer: RateLimitLayer<K>) -> TestClient
 where

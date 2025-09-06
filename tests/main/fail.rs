@@ -1,5 +1,4 @@
-use crate::helper::{self, UniqueKeyExtractor};
-use std::time::Duration;
+use crate::helper::{self, DEFAULT_DURATION, UniqueKeyExtractor};
 use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
@@ -8,7 +7,7 @@ async fn fail_open_works() {
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .limit(1)
-        .per(Duration::from_millis(100))
+        .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
         .fail_open(true)
         .build();
@@ -27,7 +26,7 @@ async fn fail_open_does_not_pass_if_redis_is_alive() {
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .limit(limit)
-        .per(Duration::from_millis(100))
+        .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
         .fail_open(true)
         .build();
@@ -42,7 +41,7 @@ async fn fail_close_works() {
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .limit(1)
-        .per(Duration::from_millis(100))
+        .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
         .fail_open(false)
         .build();
