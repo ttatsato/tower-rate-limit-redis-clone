@@ -1,6 +1,4 @@
 use crate::helper::{self, UniqueKeyExtractor};
-use futures::future;
-use http::StatusCode;
 use std::{thread, time::Duration};
 use tower_rate_limit_redis::RateLimitLayer;
 
@@ -13,56 +11,35 @@ async fn layer_works() {
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
-    let res = client.get().await;
-    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    client.assert_allowed_blocked_failed(1, 0, 0).await;
 }
 
 #[tokio::test]
 async fn too_many_requests() {
+    let limit = helper::rng();
+    let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(2)
-        .per(Duration::from_millis(200))
+        .limit(limit)
+        .per(Duration::from_millis(500))
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
-
-    let futures = (0..2).map(|_| {
-        let client = client.clone();
-        async move {
-            let res = client.get().await;
-            assert_eq!(res.status(), StatusCode::NO_CONTENT);
-        }
-    });
-
-    future::join_all(futures).await;
-
-    let res = client.get().await;
-    assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS);
+    client.assert_allowed_blocked_failed(limit, extra, 0).await;
 }
 
 #[tokio::test]
 async fn requests_refill() {
-    let window = Duration::from_millis(200);
+    let limit = helper::rng();
+    let window = Duration::from_millis(500);
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(2)
+        .limit(limit)
         .per(window)
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
-
-    let futures = (0..2).map(|_| {
-        let client = client.clone();
-        async move {
-            let res = client.get().await;
-            assert_eq!(res.status(), StatusCode::NO_CONTENT);
-        }
-    });
-
-    future::join_all(futures).await;
+    client.assert_allowed_blocked_failed(limit, 0, 0).await;
     thread::sleep(window);
-
-    let res = client.get().await;
-    assert_eq!(res.status(), StatusCode::NO_CONTENT);
+    client.assert_allowed_blocked_failed(limit, 0, 0).await;
 }

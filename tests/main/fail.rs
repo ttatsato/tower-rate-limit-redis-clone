@@ -1,6 +1,4 @@
 use crate::helper::{self, UniqueKeyExtractor};
-use futures::future;
-use http::StatusCode;
 use std::time::Duration;
 use tower_rate_limit_redis::RateLimitLayer;
 
@@ -10,43 +8,31 @@ async fn fail_open_works() {
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .limit(1)
-        .per(Duration::from_millis(200))
+        .per(Duration::from_millis(500))
         .key_extractor(UniqueKeyExtractor::new())
         .fail_open(true)
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
-    let futures = (0..5).map(|_| {
-        let client = client.clone();
-        async move {
-            let res = client.get().await;
-            assert_eq!(res.status(), StatusCode::NO_CONTENT);
-        }
-    });
-    future::join_all(futures).await;
+    client
+        .assert_allowed_blocked_failed(helper::rng(), 0, 0)
+        .await;
 }
 
 #[tokio::test]
 async fn fail_open_does_not_pass_if_redis_is_alive() {
     let (container, conn) = helper::new_redis_conn(16380).await;
+    let limit = helper::rng();
+    let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(1)
-        .per(Duration::from_millis(200))
+        .limit(limit)
+        .per(Duration::from_millis(500))
         .key_extractor(UniqueKeyExtractor::new())
         .fail_open(true)
         .build();
     let client = helper::start_app(layer).await;
-    let res = client.get().await;
-    assert_eq!(res.status(), StatusCode::NO_CONTENT);
-    let futures = (0..5).map(|_| {
-        let client = client.clone();
-        async move {
-            let res = client.get().await;
-            assert_eq!(res.status(), StatusCode::TOO_MANY_REQUESTS);
-        }
-    });
-    future::join_all(futures).await;
+    client.assert_allowed_blocked_failed(limit, extra, 0).await;
     helper::rm_container(container, conn).await;
 }
 
@@ -56,18 +42,13 @@ async fn fail_close_works() {
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .limit(1)
-        .per(Duration::from_millis(200))
+        .per(Duration::from_millis(500))
         .key_extractor(UniqueKeyExtractor::new())
         .fail_open(false)
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
-    let futures = (0..5).map(|_| {
-        let client = client.clone();
-        async move {
-            let res = client.get().await;
-            assert_eq!(res.status(), StatusCode::INTERNAL_SERVER_ERROR);
-        }
-    });
-    future::join_all(futures).await;
+    client
+        .assert_allowed_blocked_failed(0, 0, helper::rng())
+        .await;
 }

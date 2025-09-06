@@ -24,3 +24,7 @@ where
     tokio::spawn(async move { app.await });
     TestClient::new(port)
 }
+
+pub fn rng() -> u16 {
+    rand::random_range(5..=10)
+}
