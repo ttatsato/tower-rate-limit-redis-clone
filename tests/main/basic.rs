@@ -1,5 +1,5 @@
 use crate::helper::{self, UniqueKeyExtractor};
-use std::{thread, time::Duration};
+use std::time::Duration;
 use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
@@ -40,6 +40,6 @@ async fn requests_refill() {
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked_failed(limit, 0, 0).await;
-    thread::sleep(window);
+    tokio::time::sleep(window * 2).await;
     client.assert_allowed_blocked_failed(limit, 0, 0).await;
 }

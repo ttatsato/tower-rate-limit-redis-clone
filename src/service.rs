@@ -1,9 +1,6 @@
 use crate::{KeyExtractor, future::ResponseFuture, store::Store};
 use http::{Request, Response};
-use std::{
-    task::{Context, Poll},
-    time::{SystemTime, UNIX_EPOCH},
-};
+use std::task::{Context, Poll};
 use tower::Service;
 
 #[derive(Debug, Clone)]
@@ -64,32 +61,13 @@ where
             Err(res) => return ResponseFuture::ready(res),
         };
 
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .expect("now is earlier than UNIX_EPOCH??")
-            .as_millis();
-        let window = self.window as u128;
-        let curr_window = (now / window) * window;
-        let prev_window = (now / window - 1) * window;
-        let prev_ratio = 1.0 - (now - curr_window) as f64 / self.window as f64;
-        let query_future = {
+        let check_future = {
             let mut store = self.store.clone();
             let key = key.clone();
-            Box::pin(async move { store.query(key, prev_window, curr_window).await })
-        };
-        let increment_future = {
-            let mut store = self.store.clone();
+            let limit = self.limit;
             let window = self.window;
-            let key = key.clone();
-            Box::pin(async move { store.increment(key, curr_window, window).await })
+            Box::pin(async move { store.check_and_increment(key, limit, window).await })
         };
-        ResponseFuture::pending(
-            self.inner.call(req),
-            query_future,
-            increment_future,
-            self.limit,
-            prev_ratio,
-            self.fail_open,
-        )
+        ResponseFuture::pending(self.inner.call(req), check_future, self.fail_open)
     }
 }

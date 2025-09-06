@@ -1,5 +1,5 @@
 use redis::aio::MultiplexedConnection;
-use redis::{RedisResult, ToRedisArgs};
+use redis::{RedisResult, Script, ToRedisArgs};
 use std::fmt::Debug;
 
 #[derive(Debug, Clone)]
@@ -12,44 +12,48 @@ impl Store {
         Self { conn }
     }
 
-    pub(crate) async fn query<K>(
+    pub(crate) async fn check_and_increment<K>(
         &mut self,
         key: K,
-        prev: u128,
-        curr: u128,
-    ) -> RedisResult<(Option<u16>, Option<u16>)>
+        limit: u16,
+        window: u32,
+    ) -> RedisResult<bool>
     where
         K: ToRedisArgs,
     {
-        redis::cmd("HMGET")
-            .arg(&key)
-            .arg(&[prev, curr])
-            .query_async(&mut self.conn)
-            .await
-    }
+        let script = Script::new(
+            r#"
+            local now = redis.call("TIME")
+            local now_ms = now[1] * 1000 + math.floor(now[2] / 1000)
+            local limit = tonumber(ARGV[1])
+            local window = tonumber(ARGV[2])
+            local key = KEYS[1]
 
-    pub(crate) async fn increment<K>(
-        &mut self,
-        key: K,
-        curr_window: u128,
-        window_size: u32,
-    ) -> RedisResult<()>
-    where
-        K: ToRedisArgs,
-    {
-        redis::pipe()
-            .cmd("HINCRBY")
-            .arg(&key)
-            .arg(curr_window)
-            .arg(1)
-            .cmd("HPEXPIREAT")
-            .arg(&key)
-            .arg(curr_window + 2 * window_size as u128)
-            .arg("NX")
-            .arg("FIELDS")
-            .arg(1)
-            .arg(curr_window)
-            .exec_async(&mut self.conn)
+            local curr_window = math.floor(now_ms / window) * window
+            local prev_window = curr_window - window
+            local prev_ratio = 1 - (now_ms - curr_window) / window
+
+            local prev = redis.call("HGET", key, tostring(prev_window))
+            local curr = redis.call("HGET", key, tostring(curr_window))
+            prev = tonumber(prev) or 0
+            curr = tonumber(curr) or 0
+
+            local count = prev * prev_ratio + curr
+
+            if count < limit then
+                redis.call("HINCRBY", key, curr_window, 1)
+                redis.call("HPEXPIREAT", key, curr_window + 2 * window, "NX", "FIELDS", 1, curr_window)
+                return 1
+            else
+                return 0
+            end
+            "#,
+        );
+        script
+            .key(key)
+            .arg(limit)
+            .arg(window)
+            .invoke_async(&mut self.conn)
             .await
     }
 }
