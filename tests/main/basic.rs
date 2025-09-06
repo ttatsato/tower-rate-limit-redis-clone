@@ -21,7 +21,7 @@ async fn too_many_requests() {
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
         .limit(limit)
-        .per(Duration::from_millis(40))
+        .per(Duration::from_millis(100))
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
@@ -31,7 +31,7 @@ async fn too_many_requests() {
 #[tokio::test]
 async fn requests_refill() {
     let limit = helper::rng();
-    let window = Duration::from_millis(40);
+    let window = Duration::from_millis(100);
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
         .limit(limit)

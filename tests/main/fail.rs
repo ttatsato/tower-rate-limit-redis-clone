@@ -8,7 +8,7 @@ async fn fail_open_works() {
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .limit(1)
-        .per(Duration::from_millis(40))
+        .per(Duration::from_millis(100))
         .key_extractor(UniqueKeyExtractor::new())
         .fail_open(true)
         .build();
@@ -27,7 +27,7 @@ async fn fail_open_does_not_pass_if_redis_is_alive() {
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .limit(limit)
-        .per(Duration::from_millis(40))
+        .per(Duration::from_millis(100))
         .key_extractor(UniqueKeyExtractor::new())
         .fail_open(true)
         .build();
@@ -42,7 +42,7 @@ async fn fail_close_works() {
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .limit(1)
-        .per(Duration::from_millis(40))
+        .per(Duration::from_millis(100))
         .key_extractor(UniqueKeyExtractor::new())
         .fail_open(false)
         .build();
