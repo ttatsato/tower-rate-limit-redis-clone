@@ -1,11 +1,13 @@
 use redis::aio::MultiplexedConnection;
 use redis::{RedisResult, Script, ToRedisArgs};
-use std::fmt::Debug;
+use std::sync::LazyLock;
 
-const LUA_SCRIPT: &str = include_str!(concat!(
-    env!("CARGO_MANIFEST_DIR"),
-    "/scripts/rate_limit.lua"
-));
+static RATE_LIMIT_SCRIPT: LazyLock<Script> = LazyLock::new(|| {
+    Script::new(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/scripts/rate_limit.lua"
+    )))
+});
 
 #[derive(Debug, Clone)]
 pub(crate) struct Store {
@@ -29,8 +31,7 @@ impl Store {
     where
         K: ToRedisArgs,
     {
-        let script = Script::new(LUA_SCRIPT);
-        script
+        RATE_LIMIT_SCRIPT
             .key(key)
             .arg(limit)
             .arg(window)
