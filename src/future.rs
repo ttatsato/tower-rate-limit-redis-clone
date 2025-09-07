@@ -18,6 +18,7 @@ pub enum ResponseFuture<F, ErrorBody> {
         inner: F,
         #[pin]
         check_future: CheckFuture,
+        check_result: Option<RateLimitStatus>,
         fail_open: bool,
     },
     Ready(Option<Response<ErrorBody>>),
@@ -32,6 +33,7 @@ impl<F, ErrorBody> ResponseFuture<F, ErrorBody> {
         Self::Pending {
             inner,
             check_future,
+            check_result: None,
             fail_open,
         }
     }
@@ -54,28 +56,36 @@ where
             ResponseFutureProj::Pending {
                 inner,
                 check_future,
+                check_result,
                 fail_open,
-            } => match check_future.poll(cx) {
-                Poll::Ready(Ok((allowed, rora))) => {
-                    if allowed {
-                        let mut resp = ready!(inner.poll(cx))?;
-                        resp.headers_mut().insert(HEADER_REMAINING, rora.into());
-                        Poll::Ready(Ok(resp))
-                    } else {
-                        let mut resp = respond(StatusCode::TOO_MANY_REQUESTS);
-                        resp.headers_mut().insert(RETRY_AFTER, rora.into());
-                        Poll::Ready(Ok(resp))
+            } => {
+                if check_result.is_none() {
+                    match ready!(check_future.poll(cx)) {
+                        Ok(res) => {
+                            *check_result = Some(res);
+                        }
+                        Err(e) => {
+                            if *fail_open && should_fail_open(&e) {
+                                *check_result = Some((true, 0))
+                            } else {
+                                return Poll::Ready(Ok(respond(StatusCode::INTERNAL_SERVER_ERROR)));
+                            }
+                        }
                     }
                 }
-                Poll::Ready(Err(e)) => {
-                    if *fail_open && should_fail_open(&e) {
-                        inner.poll(cx)
-                    } else {
-                        Poll::Ready(Ok(respond(StatusCode::INTERNAL_SERVER_ERROR)))
-                    }
+
+                let (allowed, rora) =
+                    check_result.expect("check_result is None after check_future completed");
+                if allowed {
+                    let mut resp = ready!(inner.poll(cx))?;
+                    resp.headers_mut().insert(HEADER_REMAINING, rora.into());
+                    Poll::Ready(Ok(resp))
+                } else {
+                    let mut resp = respond(StatusCode::TOO_MANY_REQUESTS);
+                    resp.headers_mut().insert(RETRY_AFTER, rora.into());
+                    Poll::Ready(Ok(resp))
                 }
-                Poll::Pending => Poll::Pending,
-            },
+            }
         }
     }
 }
