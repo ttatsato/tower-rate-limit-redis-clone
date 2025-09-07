@@ -1,21 +1,6 @@
-use crate::helper::{self, DEFAULT_DURATION, UniqueKeyExtractor};
+use crate::helper::{self, UniqueKeyExtractor};
 use std::time::Duration;
 use tower_rate_limit_redis::RateLimitLayer;
-
-#[tokio::test]
-async fn remaining_header_is_correct() {
-    let limit = helper::rng();
-    let layer = RateLimitLayer::builder()
-        .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
-        .build();
-    let client = helper::start_app(layer).await;
-    let resp = client.get_allowed().await;
-    let remaining = helper::get_header(resp, "x-ratelimit-remaining");
-    assert_eq!(remaining, limit - 1);
-}
 
 #[tokio::test]
 async fn retry_after_header_not_too_short() {

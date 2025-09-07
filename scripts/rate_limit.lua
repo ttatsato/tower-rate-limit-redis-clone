@@ -19,4 +19,4 @@ if diff < 0 then
 end
 
 redis.call("SET", key, new_tat, "PX", math.ceil((new_tat - now) * 1000))
-return {1, math.floor(diff / emission_interval + 1e-6)} -- add epsilon to fix float rounding error
+return {1, 0}

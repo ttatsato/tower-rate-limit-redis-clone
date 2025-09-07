@@ -12,7 +12,7 @@ pub(crate) struct Store {
     conn: MultiplexedConnection,
 }
 
-// allowed, (remaining if allowed or retry_after otherwise)
+// allowed, retry_after
 pub(crate) type RateLimitStatus = (bool, u32);
 
 impl Store {

@@ -7,8 +7,6 @@ use std::{
     task::{Context, Poll, ready},
 };
 
-const HEADER_REMAINING: &str = "x-ratelimit-remaining";
-
 type CheckFuture = RedisFuture<'static, RateLimitStatus>;
 
 #[pin_project(project = ResponseFutureProj)]
@@ -74,15 +72,13 @@ where
                     }
                 }
 
-                let (allowed, rora) =
+                let (allowed, retry_after) =
                     check_result.expect("check_result is None after check_future completed");
                 if allowed {
-                    let mut resp = ready!(inner.poll(cx))?;
-                    resp.headers_mut().insert(HEADER_REMAINING, rora.into());
-                    Poll::Ready(Ok(resp))
+                    inner.poll(cx)
                 } else {
                     let mut resp = respond(StatusCode::TOO_MANY_REQUESTS);
-                    resp.headers_mut().insert(RETRY_AFTER, rora.into());
+                    resp.headers_mut().insert(RETRY_AFTER, retry_after.into());
                     Poll::Ready(Ok(resp))
                 }
             }
