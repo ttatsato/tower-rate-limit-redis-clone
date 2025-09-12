@@ -26,5 +26,5 @@ async fn invalid_string_works() {
         .key_extractor(NonUtf8KeyExtractor {})
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked_failed(limit, extra, 0).await;
+    client.assert_allowed_blocked(limit, extra).await;
 }

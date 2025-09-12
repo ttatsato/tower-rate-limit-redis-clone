@@ -1,4 +1,5 @@
 use crate::helper::{self, DEFAULT_DURATION, UniqueKeyExtractor};
+use http::StatusCode;
 use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
@@ -13,9 +14,7 @@ async fn fail_open_works() {
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
-    client
-        .assert_allowed_blocked_failed(helper::rng(), 0, 0)
-        .await;
+    client.assert_allowed_blocked(helper::rng(), 0).await;
 }
 
 #[tokio::test]
@@ -31,7 +30,7 @@ async fn fail_open_does_not_pass_if_redis_is_alive() {
         .fail_open(true)
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked_failed(limit, extra, 0).await;
+    client.assert_allowed_blocked(limit, extra).await;
     helper::rm_container(container, conn).await;
 }
 
@@ -48,6 +47,6 @@ async fn fail_close_works() {
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
     client
-        .assert_allowed_blocked_failed(0, 0, helper::rng())
+        .assert_n_status(helper::rng(), StatusCode::INTERNAL_SERVER_ERROR)
         .await;
 }

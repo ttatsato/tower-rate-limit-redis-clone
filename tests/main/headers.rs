@@ -12,7 +12,7 @@ async fn retry_after_header_not_too_short() {
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked_failed(limit, 0, 0).await;
+    client.assert_allowed_blocked(limit, 0).await;
     let resp = client.get_blocked().await;
     let retry_after = helper::get_header(resp, "retry-after");
     tokio::time::sleep(Duration::from_secs(retry_after.into())).await;
@@ -29,7 +29,7 @@ async fn retry_after_header_not_too_long() {
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked_failed(limit, 0, 0).await;
+    client.assert_allowed_blocked(limit, 0).await;
     let resp = client.get_blocked().await;
     let retry_after = helper::get_header(resp, "retry-after");
     tokio::time::sleep(Duration::from_secs_f32(

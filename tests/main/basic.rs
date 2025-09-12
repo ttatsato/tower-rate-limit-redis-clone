@@ -10,7 +10,7 @@ async fn layer_works() {
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked_failed(1, 0, 0).await;
+    client.assert_allowed_blocked(1, 0).await;
 }
 
 #[tokio::test]
@@ -24,7 +24,7 @@ async fn too_many_requests() {
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked_failed(limit, extra, 0).await;
+    client.assert_allowed_blocked(limit, extra).await;
 }
 
 #[tokio::test]
@@ -38,7 +38,7 @@ async fn requests_refill() {
         .key_extractor(UniqueKeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked_failed(limit, 0, 0).await;
+    client.assert_allowed_blocked(limit, 0).await;
     tokio::time::sleep(window).await;
-    client.assert_allowed_blocked_failed(limit, 0, 0).await;
+    client.assert_allowed_blocked(limit, 0).await;
 }
