@@ -1,7 +1,18 @@
-use crate::{KeyExtractor, future::ResponseFuture, store::Store};
+use crate::{KeyExtractor, future::ResponseFuture};
 use http::{Request, Response};
-use std::task::{Context, Poll};
+use redis::{Script, aio::MultiplexedConnection};
+use std::{
+    sync::LazyLock,
+    task::{Context, Poll},
+};
 use tower::Service;
+
+static RATE_LIMIT_SCRIPT: LazyLock<Script> = LazyLock::new(|| {
+    Script::new(include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/scripts/rate_limit.lua"
+    )))
+});
 
 #[derive(Debug, Clone)]
 pub struct RateLimit<S, K>
@@ -11,7 +22,7 @@ where
     inner: S,
     limit: u16,
     window: u32,
-    store: Store,
+    conn: MultiplexedConnection,
     key_extractor: K,
     fail_open: bool,
 }
@@ -24,7 +35,7 @@ where
         inner: S,
         limit: u16,
         window: u32,
-        store: Store,
+        conn: MultiplexedConnection,
         key_extractor: K,
         fail_open: bool,
     ) -> Self {
@@ -32,7 +43,7 @@ where
             inner,
             limit,
             window,
-            store,
+            conn,
             key_extractor,
             fail_open,
         }
@@ -62,11 +73,18 @@ where
         };
 
         let check_future = {
-            let mut store = self.store.clone();
+            let mut conn = self.conn.clone();
             let key = key.clone();
             let limit = self.limit;
             let window = self.window;
-            Box::pin(async move { store.check_and_increment(key, limit, window).await })
+            Box::pin(async move {
+                RATE_LIMIT_SCRIPT
+                    .key(key)
+                    .arg(limit)
+                    .arg(window)
+                    .invoke_async(&mut conn)
+                    .await
+            })
         };
         ResponseFuture::pending(self.inner.call(req), check_future, self.fail_open)
     }

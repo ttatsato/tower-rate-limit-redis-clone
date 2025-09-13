@@ -1,4 +1,3 @@
-use crate::store::RateLimitStatus;
 use http::{Response, StatusCode, header::RETRY_AFTER};
 use pin_project::pin_project;
 use redis::{ErrorKind, RedisError, RedisFuture};
@@ -7,6 +6,7 @@ use std::{
     task::{Context, Poll, ready},
 };
 
+type RateLimitStatus = (bool, u32); // allowed, retry_after
 type CheckFuture = RedisFuture<'static, RateLimitStatus>;
 
 #[pin_project(project = ResponseFutureProj)]

@@ -1,4 +1,4 @@
-use crate::{KeyExtractor, service::RateLimit, store::Store};
+use crate::{KeyExtractor, service::RateLimit};
 use buildstructor::buildstructor;
 use redis::aio::MultiplexedConnection;
 use std::time::Duration;
@@ -9,7 +9,7 @@ pub struct RateLimitLayer<K>
 where
     K: KeyExtractor,
 {
-    store: Store,
+    conn: MultiplexedConnection,
     limit: u16,
     window: u32,
     key_extractor: K,
@@ -37,7 +37,7 @@ where
         );
 
         Self {
-            store: Store::new(conn),
+            conn,
             limit,
             window: window.try_into().unwrap_or_else(|_| {
                 panic!(
@@ -62,7 +62,7 @@ where
             inner,
             self.limit,
             self.window,
-            self.store.clone(),
+            self.conn.clone(),
             self.key_extractor.clone(),
             self.fail_open,
         )
