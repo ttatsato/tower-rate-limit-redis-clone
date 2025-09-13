@@ -1,20 +1,9 @@
-use crate::helper::{self, DEFAULT_DURATION};
-use axum::{body::Body, response::Response};
-use http::{Request, StatusCode};
-use nanoid::nanoid;
-use tower_rate_limit_redis::{KeyExtractor, RateLimitLayer};
-
-#[derive(Clone)]
-pub struct NonUtf8KeyExtractor {}
-
-impl KeyExtractor for NonUtf8KeyExtractor {
-    type Key = Vec<u8>;
-    type ErrorBody = Body;
-
-    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
-        Ok(vec![0xff, 0xfe, 0xfd, 0])
-    }
-}
+use crate::helper::{
+    self, DEFAULT_DURATION, EmptyKeyExtractor, FailingKeyExtractor, MultiKeyExtractor,
+    NonUtf8KeyExtractor,
+};
+use http::StatusCode;
+use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
 async fn invalid_string_works() {
@@ -28,20 +17,6 @@ async fn invalid_string_works() {
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
-}
-
-#[derive(Clone)]
-pub struct FailingKeyExtractor {}
-
-impl KeyExtractor for FailingKeyExtractor {
-    type Key = Vec<u8>;
-    type ErrorBody = Body;
-
-    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
-        let mut res = Response::new(Body::from(()));
-        *res.status_mut() = StatusCode::IM_A_TEAPOT;
-        Err(res)
-    }
 }
 
 #[tokio::test]
@@ -58,18 +33,6 @@ async fn return_custom_response_when_key_extractor_fails() {
         .await
 }
 
-#[derive(Clone)]
-pub struct EmptyKeyExtractor {}
-
-impl KeyExtractor for EmptyKeyExtractor {
-    type Key = Vec<u8>;
-    type ErrorBody = Body;
-
-    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
-        Ok(vec![])
-    }
-}
-
 #[tokio::test]
 async fn empty_key_extractor_works() {
     let limit = helper::rng();
@@ -82,28 +45,6 @@ async fn empty_key_extractor_works() {
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
-}
-
-#[derive(Clone)]
-pub struct MultiKeyExtractor {
-    key: Vec<String>,
-}
-
-impl MultiKeyExtractor {
-    fn new() -> Self {
-        Self {
-            key: vec![nanoid!(), nanoid!()],
-        }
-    }
-}
-
-impl KeyExtractor for MultiKeyExtractor {
-    type Key = Vec<String>;
-    type ErrorBody = Body;
-
-    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
-        Ok(self.key.clone())
-    }
 }
 
 #[tokio::test]
