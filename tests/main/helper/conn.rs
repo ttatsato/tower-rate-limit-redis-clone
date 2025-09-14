@@ -1,10 +1,14 @@
 use crate::helper::container::KvContainer;
 use redis::{AsyncTypedCommands, Client, aio::MultiplexedConnection};
-use std::time::Duration;
+use std::{
+    sync::atomic::{AtomicU16, Ordering},
+    time::Duration,
+};
 use tokio::sync::OnceCell;
 
 static REDIS_CLIENT: OnceCell<Client> = OnceCell::const_new();
 pub const DEFAULT_REDIS_PORT: u16 = 16379;
+static NEXT_PORT: AtomicU16 = AtomicU16::new(28380);
 
 pub async fn default_redis_conn() -> MultiplexedConnection {
     let client = REDIS_CLIENT
@@ -13,7 +17,8 @@ pub async fn default_redis_conn() -> MultiplexedConnection {
     return get_conn(client).await;
 }
 
-pub async fn new_redis_conn(port: u16) -> (KvContainer, MultiplexedConnection) {
+pub async fn next_redis_conn() -> (KvContainer, MultiplexedConnection) {
+    let port = NEXT_PORT.fetch_add(1, Ordering::Relaxed);
     let (container, client) = new_redis_client(port).await;
     let conn = get_conn(&client).await;
     (container, conn)

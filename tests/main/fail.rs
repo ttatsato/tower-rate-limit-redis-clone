@@ -4,7 +4,7 @@ use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
 async fn fail_open_works() {
-    let (container, conn) = helper::new_redis_conn(16380).await;
+    let (container, conn) = helper::next_redis_conn().await;
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .limit(1)
@@ -19,7 +19,7 @@ async fn fail_open_works() {
 
 #[tokio::test]
 async fn fail_open_does_not_pass_if_redis_is_alive() {
-    let (container, conn) = helper::new_redis_conn(16381).await;
+    let (container, conn) = helper::next_redis_conn().await;
     let limit = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
@@ -36,7 +36,7 @@ async fn fail_open_does_not_pass_if_redis_is_alive() {
 
 #[tokio::test]
 async fn fail_close_works() {
-    let (container, conn) = helper::new_redis_conn(16382).await;
+    let (container, conn) = helper::next_redis_conn().await;
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .limit(1)
