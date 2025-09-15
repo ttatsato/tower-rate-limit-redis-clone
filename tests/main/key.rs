@@ -13,7 +13,7 @@ async fn invalid_string_works() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(NonUtf8KeyExtractor {})
+        .key_extractor(NonUtf8KeyExtractor::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;

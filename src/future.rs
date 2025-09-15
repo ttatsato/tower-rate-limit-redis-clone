@@ -5,6 +5,8 @@ use std::{
     pin::Pin,
     task::{Context, Poll, ready},
 };
+#[cfg(feature = "tracing")]
+use tracing::{Span, error, info};
 
 type RateLimitStatus = (bool, u32); // allowed, retry_after
 type CheckFuture = RedisFuture<'static, RateLimitStatus>;
@@ -18,6 +20,8 @@ pub enum ResponseFuture<F, ErrorBody> {
         check_future: CheckFuture,
         check_result: Option<RateLimitStatus>,
         fail_open: bool,
+        #[cfg(feature = "tracing")]
+        key_span: Span,
     },
     Ready(Option<Response<ErrorBody>>),
 }
@@ -27,12 +31,19 @@ impl<F, ErrorBody> ResponseFuture<F, ErrorBody> {
         Self::Ready(Some(inner))
     }
 
-    pub(crate) fn pending(inner: F, check_future: CheckFuture, fail_open: bool) -> Self {
+    pub(crate) fn pending(
+        inner: F,
+        check_future: CheckFuture,
+        fail_open: bool,
+        #[cfg(feature = "tracing")] key_span: Span,
+    ) -> Self {
         Self::Pending {
             inner,
             check_future,
             check_result: None,
             fail_open,
+            #[cfg(feature = "tracing")]
+            key_span,
         }
     }
 }
@@ -56,6 +67,8 @@ where
                 check_future,
                 check_result,
                 fail_open,
+                #[cfg(feature = "tracing")]
+                key_span,
             } => {
                 if check_result.is_none() {
                     match ready!(check_future.poll(cx)) {
@@ -63,7 +76,13 @@ where
                             *check_result = Some(res);
                         }
                         Err(e) => {
+                            #[cfg(feature = "tracing")]
+                            key_span.in_scope(
+                                || error!(error = %e, "failed to check rate limit status"),
+                            );
                             if *fail_open && should_fail_open(&e) {
+                                #[cfg(feature = "tracing")]
+                                key_span.in_scope(|| info!("failing open"));
                                 *check_result = Some((true, 0))
                             } else {
                                 return Poll::Ready(Ok(respond(StatusCode::INTERNAL_SERVER_ERROR)));
@@ -77,6 +96,8 @@ where
                 if allowed {
                     inner.poll(cx)
                 } else {
+                    #[cfg(feature = "tracing")]
+                    key_span.in_scope(|| info!(retry_after, "rate limit exceeded"));
                     let mut resp = respond(StatusCode::TOO_MANY_REQUESTS);
                     resp.headers_mut().insert(RETRY_AFTER, retry_after.into());
                     Poll::Ready(Ok(resp))

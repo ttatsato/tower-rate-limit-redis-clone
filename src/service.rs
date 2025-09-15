@@ -6,6 +6,8 @@ use std::{
     task::{Context, Poll},
 };
 use tower::Service;
+#[cfg(feature = "tracing")]
+use tracing::{field::Empty, info_span};
 
 static RATE_LIMIT_SCRIPT: LazyLock<Script> = LazyLock::new(|| {
     Script::new(include_str!(concat!(
@@ -67,10 +69,20 @@ where
     }
 
     fn call(&mut self, req: Request<ReqBody>) -> Self::Future {
-        let key = match self.key_extractor.extract(&req) {
-            Ok(key) => key,
-            Err(res) => return ResponseFuture::ready(res),
+        #[cfg(feature = "tracing")]
+        let key_span = info_span!("rate limit check", key = Empty);
+
+        let key = {
+            #[cfg(feature = "tracing")]
+            let _key_span_guard = key_span.enter();
+            match self.key_extractor.extract(&req) {
+                Ok(key) => key,
+                Err(res) => return ResponseFuture::ready(res),
+            }
         };
+
+        #[cfg(feature = "tracing")]
+        crate::record_key(&key_span, key.clone());
 
         let check_future = {
             let mut conn = self.conn.clone();
@@ -86,6 +98,11 @@ where
                     .await
             })
         };
-        ResponseFuture::pending(self.inner.call(req), check_future, self.fail_open)
+
+        #[cfg(not(feature = "tracing"))]
+        return ResponseFuture::pending(self.inner.call(req), check_future, self.fail_open);
+
+        #[cfg(feature = "tracing")]
+        ResponseFuture::pending(self.inner.call(req), check_future, self.fail_open, key_span)
     }
 }

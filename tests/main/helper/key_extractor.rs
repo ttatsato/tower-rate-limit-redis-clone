@@ -5,7 +5,7 @@ use tower_rate_limit_redis::KeyExtractor;
 
 #[derive(Clone)]
 pub struct UniqueKeyExtractor {
-    key: String,
+    pub key: String,
 }
 
 impl UniqueKeyExtractor {
@@ -24,14 +24,24 @@ impl KeyExtractor for UniqueKeyExtractor {
 }
 
 #[derive(Clone)]
-pub struct NonUtf8KeyExtractor {}
+pub struct NonUtf8KeyExtractor {
+    pub key: Vec<u8>,
+}
+
+impl NonUtf8KeyExtractor {
+    pub fn new() -> Self {
+        Self {
+            key: vec![0xff, 0xfe, 0xfd, 0],
+        }
+    }
+}
 
 impl KeyExtractor for NonUtf8KeyExtractor {
     type Key = Vec<u8>;
     type ErrorBody = Body;
 
     fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
-        Ok(vec![0xff, 0xfe, 0xfd, 0])
+        Ok(self.key.clone())
     }
 }
 
@@ -63,7 +73,7 @@ impl KeyExtractor for EmptyKeyExtractor {
 
 #[derive(Clone)]
 pub struct MultiKeyExtractor {
-    key: Vec<String>,
+    pub key: Vec<String>,
 }
 
 impl MultiKeyExtractor {
@@ -80,5 +90,36 @@ impl KeyExtractor for MultiKeyExtractor {
 
     fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
         Ok(self.key.clone())
+    }
+}
+
+#[cfg(feature = "tracing")]
+pub mod tracing {
+    use super::*;
+    use crate::helper::tracing::EVENT_PARSING;
+    use ::tracing::event;
+
+    #[derive(Clone)]
+    pub struct TracingKeyExtractor {
+        key: String,
+    }
+
+    impl TracingKeyExtractor {
+        pub fn new() -> Self {
+            Self { key: nanoid!() }
+        }
+    }
+
+    impl KeyExtractor for TracingKeyExtractor {
+        type Key = String;
+        type ErrorBody = Body;
+
+        fn extract<T>(
+            &self,
+            _req: &Request<T>,
+        ) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+            event!(EVENT_PARSING.1, "{}", EVENT_PARSING.0);
+            Ok(self.key.clone())
+        }
     }
 }

@@ -2,8 +2,12 @@ mod client;
 mod conn;
 mod container;
 mod key_extractor;
+#[cfg(feature = "tracing")]
+pub mod tracing;
 
 pub use conn::*;
+#[cfg(feature = "tracing")]
+pub use key_extractor::tracing::*;
 pub use key_extractor::*;
 
 use axum::{Router, body::Body, routing::get};
@@ -13,14 +17,21 @@ use reqwest::Response;
 use std::time::Duration;
 use tower_rate_limit_redis::{KeyExtractor, RateLimitLayer};
 
-pub const DEFAULT_DURATION: Duration = Duration::from_millis(100);
+pub const DEFAULT_DURATION: Duration = Duration::from_secs(1);
 
 pub async fn start_app<K>(rate_limit_layer: RateLimitLayer<K>) -> TestClient
 where
     K: KeyExtractor<ErrorBody = Body> + Send + Sync + 'static,
 {
     let router = Router::new()
-        .route("/", get(|| async { StatusCode::NO_CONTENT }))
+        .route(
+            "/",
+            get(|| async {
+                #[cfg(feature = "tracing")]
+                ::tracing::info!("{}", tracing::EVENT_NOT_IN_SPAN);
+                StatusCode::NO_CONTENT
+            }),
+        )
         .layer(rate_limit_layer);
     let listener = tokio::net::TcpListener::bind("localhost:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
