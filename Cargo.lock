@@ -897,9 +897,9 @@ dependencies = [
 
 [[package]]
 name = "podi"
-version = "0.2.1"
+version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "918374aff25c1f33e1e3e795b4a425838487b40d66ec9361d27faf4418853e7c"
+checksum = "db4f42593efabe1567aed9131f7a6b9fd6caf8c92692bb705e08e7b700d2cf0c"
 
 [[package]]
 name = "polling"

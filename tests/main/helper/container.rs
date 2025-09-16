@@ -9,15 +9,15 @@ pub struct KvContainer {
 impl Container for KvContainer {
     type Error = Infallible;
 
-    fn name(&self, _: podi::Token) -> &str {
+    fn name(&self, _: podi::Sealed) -> &str {
         &self.container_name
     }
 
-    fn image(&self, _: podi::Token) -> &str {
+    fn image(&self, _: podi::Sealed) -> &str {
         "valkey/valkey:9.0.0-rc1-alpine3.22"
     }
 
-    fn args(&self, _: podi::Token) -> Vec<&str> {
+    fn args(&self, _: podi::Sealed) -> Vec<&str> {
         self.args.iter().map(String::as_str).collect()
     }
 }
