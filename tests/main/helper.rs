@@ -2,6 +2,7 @@ mod client;
 mod conn;
 mod container;
 mod key_extractor;
+mod timeout;
 #[cfg(feature = "tracing")]
 pub mod tracing;
 
@@ -9,6 +10,7 @@ pub use conn::*;
 #[cfg(feature = "tracing")]
 pub use key_extractor::tracing::*;
 pub use key_extractor::*;
+pub use timeout::*;
 
 use axum::{Router, body::Body, routing::get};
 use client::TestClient;

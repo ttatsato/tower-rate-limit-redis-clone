@@ -1,9 +1,9 @@
-use crate::helper::{self, DEFAULT_DURATION, UniqueKeyExtractor};
+use crate::helper::{self, DEFAULT_DURATION, TIMEOUT, UniqueKeyExtractor};
 use http::StatusCode;
 use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
-async fn fail_open_works() {
+async fn fail_open_works_for_connection_closed() {
     let (container, conn) = helper::next_redis_conn().await;
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
@@ -18,7 +18,7 @@ async fn fail_open_works() {
 }
 
 #[tokio::test]
-async fn fail_open_does_not_pass_if_redis_is_alive() {
+async fn fail_open_works_for_redis_timeout() {
     let (container, conn) = helper::next_redis_conn().await;
     let limit = helper::rng();
     let extra = helper::rng();
@@ -27,11 +27,28 @@ async fn fail_open_does_not_pass_if_redis_is_alive() {
         .limit(limit)
         .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
+        .timeout(TIMEOUT)
+        .fail_open(true)
+        .build();
+    let client = helper::start_app(layer).await;
+    helper::redis_sleep(conn.clone(), TIMEOUT.as_secs() + 1);
+    client.assert_allowed_blocked(limit + extra, 0).await;
+    helper::rm_container(container, conn).await;
+}
+
+#[tokio::test]
+async fn fail_open_does_not_pass_if_redis_is_alive() {
+    let limit = helper::rng();
+    let extra = helper::rng();
+    let layer = RateLimitLayer::builder()
+        .conn(helper::default_redis_conn().await)
+        .limit(limit)
+        .per(DEFAULT_DURATION)
+        .key_extractor(UniqueKeyExtractor::new())
         .fail_open(true)
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
-    helper::rm_container(container, conn).await;
 }
 
 #[tokio::test]

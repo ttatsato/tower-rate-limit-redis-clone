@@ -1,0 +1,55 @@
+use crate::helper::{self, DEFAULT_DURATION, TIMEOUT, UniqueKeyExtractor};
+use http::StatusCode;
+use tower_rate_limit_redis::RateLimitLayer;
+
+#[tokio::test]
+async fn naturally_not_timed_out() {
+    let layer = RateLimitLayer::builder()
+        .conn(helper::default_redis_conn().await)
+        .limit(u16::MAX)
+        .per(DEFAULT_DURATION)
+        .key_extractor(UniqueKeyExtractor::new())
+        .timeout(TIMEOUT)
+        .fail_open(false)
+        .build();
+    let client = helper::start_app(layer).await;
+    client.assert_allowed_blocked(1, 0).await;
+}
+
+#[tokio::test]
+async fn simulation_works() {
+    let (container, conn) = helper::next_redis_conn().await;
+    let limit = helper::rng();
+    let extra = helper::rng();
+    let layer = RateLimitLayer::builder()
+        .conn(conn.clone())
+        .limit(limit)
+        .per(DEFAULT_DURATION)
+        .key_extractor(UniqueKeyExtractor::new())
+        .timeout(TIMEOUT)
+        .fail_open(false)
+        .build();
+    let client = helper::start_app(layer).await;
+    helper::redis_sleep(conn.clone(), TIMEOUT.as_secs() - 1);
+    client.assert_allowed_blocked(limit, extra).await;
+    helper::rm_container(container, conn).await;
+}
+
+#[tokio::test]
+async fn timed_out() {
+    let (container, conn) = helper::next_redis_conn().await;
+    let layer = RateLimitLayer::builder()
+        .conn(conn.clone())
+        .limit(u16::MAX)
+        .per(DEFAULT_DURATION)
+        .key_extractor(UniqueKeyExtractor::new())
+        .timeout(TIMEOUT)
+        .fail_open(false)
+        .build();
+    let client = helper::start_app(layer).await;
+    helper::redis_sleep(conn.clone(), TIMEOUT.as_secs() + 1);
+    client
+        .assert_n_status(helper::rng(), StatusCode::INTERNAL_SERVER_ERROR)
+        .await;
+    helper::rm_container(container, conn).await;
+}

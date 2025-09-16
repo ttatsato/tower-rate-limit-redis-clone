@@ -14,6 +14,7 @@ where
     window: u32,
     key_extractor: K,
     fail_open: bool,
+    timeout: Option<Duration>,
 }
 
 #[buildstructor]
@@ -28,6 +29,7 @@ where
         per: Duration,
         key_extractor: K,
         fail_open: Option<bool>,
+        timeout: Option<Duration>,
     ) -> Self {
         assert!(limit > 0, "limit cannot be 0");
         let window = per.as_millis();
@@ -47,6 +49,7 @@ where
             }),
             key_extractor,
             fail_open: fail_open.unwrap_or(true),
+            timeout,
         }
     }
 }
@@ -65,6 +68,7 @@ where
             self.conn.clone(),
             self.key_extractor.clone(),
             self.fail_open,
+            self.timeout,
         )
     }
 }

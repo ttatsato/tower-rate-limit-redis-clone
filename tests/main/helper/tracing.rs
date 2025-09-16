@@ -25,6 +25,7 @@ const SPAN_NAME: &str = "rate limit check";
 pub const EVENT_RATE_LIMITED: (&str, Level) = ("rate limit exceeded", Level::INFO);
 pub const EVENT_CHECK_FAILED: (&str, Level) = ("failed to check rate limit status", Level::ERROR);
 pub const EVENT_FAILING_OPEN: (&str, Level) = ("failing open", Level::INFO);
+pub const EVENT_TIMED_OUT: (&str, Level) = ("timed out", Level::ERROR);
 pub const EVENT_PARSING: (&str, Level) = ("im parsing!!", Level::TRACE);
 pub const EVENT_NOT_IN_SPAN: &str = "NOT IN SPAN";
 

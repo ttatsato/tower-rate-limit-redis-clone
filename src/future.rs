@@ -1,15 +1,18 @@
+use futures::future::BoxFuture;
 use http::{Response, StatusCode, header::RETRY_AFTER};
 use pin_project::pin_project;
-use redis::{ErrorKind, RedisError, RedisFuture};
+use redis::{ErrorKind, RedisError, RedisResult};
 use std::{
     pin::Pin,
     task::{Context, Poll, ready},
 };
+#[cfg(feature = "tokio")]
+use tokio::time::error::Elapsed;
 #[cfg(feature = "tracing")]
 use tracing::{Span, error, info};
 
 type RateLimitStatus = (bool, u32); // allowed, retry_after
-type CheckFuture = RedisFuture<'static, RateLimitStatus>;
+type TimeoutFuture = BoxFuture<'static, Result<RedisResult<RateLimitStatus>, Elapsed>>;
 
 #[pin_project(project = ResponseFutureProj)]
 pub enum ResponseFuture<F, ErrorBody> {
@@ -17,7 +20,7 @@ pub enum ResponseFuture<F, ErrorBody> {
         #[pin]
         inner: F,
         #[pin]
-        check_future: CheckFuture,
+        timeout_future: TimeoutFuture,
         check_result: Option<RateLimitStatus>,
         fail_open: bool,
         #[cfg(feature = "tracing")]
@@ -33,13 +36,13 @@ impl<F, ErrorBody> ResponseFuture<F, ErrorBody> {
 
     pub(crate) fn pending(
         inner: F,
-        check_future: CheckFuture,
+        timeout_future: TimeoutFuture,
         fail_open: bool,
         #[cfg(feature = "tracing")] key_span: Span,
     ) -> Self {
         Self::Pending {
             inner,
-            check_future,
+            timeout_future,
             check_result: None,
             fail_open,
             #[cfg(feature = "tracing")]
@@ -64,23 +67,33 @@ where
                 .expect("Completed future should not be polled again"))),
             ResponseFutureProj::Pending {
                 inner,
-                check_future,
+                timeout_future,
                 check_result,
                 fail_open,
                 #[cfg(feature = "tracing")]
                 key_span,
             } => {
                 if check_result.is_none() {
-                    match ready!(check_future.poll(cx)) {
-                        Ok(res) => {
+                    match ready!(timeout_future.poll(cx)) {
+                        Ok(Ok(res)) => {
                             *check_result = Some(res);
                         }
-                        Err(e) => {
-                            #[cfg(feature = "tracing")]
-                            key_span.in_scope(
-                                || error!(error = %e, "failed to check rate limit status"),
-                            );
-                            if *fail_open && should_fail_open(&e) {
+                        other => {
+                            if match other {
+                                Ok(Err(e)) => {
+                                    #[cfg(feature = "tracing")]
+                                    key_span.in_scope(
+                                        || error!(error = %e, "failed to check rate limit status"),
+                                    );
+                                    *fail_open && should_fail_open(&e)
+                                }
+                                Err(_) => {
+                                    #[cfg(feature = "tracing")]
+                                    key_span.in_scope(|| error!("timed out"));
+                                    *fail_open
+                                }
+                                _ => unreachable!(),
+                            } {
                                 #[cfg(feature = "tracing")]
                                 key_span.in_scope(|| info!("failing open"));
                                 *check_result = Some((true, 0))
@@ -92,7 +105,7 @@ where
                 }
 
                 let (allowed, retry_after) =
-                    check_result.expect("check_result is None after check_future completed");
+                    check_result.expect("check_result is None after timeout_future completed");
                 if allowed {
                     inner.poll(cx)
                 } else {

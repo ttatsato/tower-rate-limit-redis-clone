@@ -1,10 +1,14 @@
 use crate::{KeyExtractor, future::ResponseFuture};
+use futures::FutureExt;
 use http::{Request, Response};
 use redis::{Script, aio::MultiplexedConnection};
 use std::{
     sync::LazyLock,
     task::{Context, Poll},
+    time::Duration,
 };
+#[cfg(feature = "tokio")]
+use tokio::time::timeout;
 use tower::Service;
 #[cfg(feature = "tracing")]
 use tracing::{field::Empty, info_span};
@@ -27,6 +31,7 @@ where
     conn: MultiplexedConnection,
     key_extractor: K,
     fail_open: bool,
+    timeout: Option<Duration>,
 }
 
 impl<S, K> RateLimit<S, K>
@@ -40,6 +45,7 @@ where
         conn: MultiplexedConnection,
         key_extractor: K,
         fail_open: bool,
+        timeout: Option<Duration>,
     ) -> Self {
         RateLimit {
             inner,
@@ -48,6 +54,7 @@ where
             conn,
             key_extractor,
             fail_open,
+            timeout,
         }
     }
 }
@@ -89,14 +96,21 @@ where
             let key = key.clone();
             let limit = self.limit;
             let window = self.window;
-            Box::pin(async move {
+
+            let fut = async move {
                 RATE_LIMIT_SCRIPT
                     .key(key)
                     .arg(limit)
                     .arg(window)
                     .invoke_async(&mut conn)
                     .await
-            })
+            };
+
+            if let Some(duration) = self.timeout {
+                timeout(duration, fut).boxed()
+            } else {
+                fut.map(Ok).boxed()
+            }
         };
 
         #[cfg(not(feature = "tracing"))]
