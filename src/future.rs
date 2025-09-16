@@ -6,13 +6,11 @@ use std::{
     pin::Pin,
     task::{Context, Poll, ready},
 };
-#[cfg(feature = "tokio")]
-use tokio::time::error::Elapsed;
 #[cfg(feature = "tracing")]
 use tracing::{Span, error, info};
 
 type RateLimitStatus = (bool, u32); // allowed, retry_after
-type TimeoutFuture = BoxFuture<'static, Result<RedisResult<RateLimitStatus>, Elapsed>>;
+type TimeoutFuture = BoxFuture<'static, Option<RedisResult<RateLimitStatus>>>;
 
 #[pin_project(project = ResponseFutureProj)]
 pub enum ResponseFuture<F, ErrorBody> {
@@ -75,19 +73,19 @@ where
             } => {
                 if check_result.is_none() {
                     match ready!(timeout_future.poll(cx)) {
-                        Ok(Ok(res)) => {
+                        Some(Ok(res)) => {
                             *check_result = Some(res);
                         }
                         other => {
                             if match other {
-                                Ok(Err(e)) => {
+                                Some(Err(e)) => {
                                     #[cfg(feature = "tracing")]
                                     key_span.in_scope(
                                         || error!(error = %e, "failed to check rate limit status"),
                                     );
                                     *fail_open && should_fail_open(&e)
                                 }
-                                Err(_) => {
+                                None => {
                                     #[cfg(feature = "tracing")]
                                     key_span.in_scope(|| error!("timed out"));
                                     *fail_open

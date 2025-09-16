@@ -107,9 +107,9 @@ where
             };
 
             if let Some(duration) = self.timeout {
-                timeout(duration, fut).boxed()
+                timeout(duration, fut).map(|res| res.ok()).boxed()
             } else {
-                fut.map(Ok).boxed()
+                fut.map(Some).boxed()
             }
         };
 
