@@ -2,6 +2,8 @@ use crate::{KeyExtractor, future::ResponseFuture};
 use futures::FutureExt;
 use http::{Request, Response};
 use redis::{Script, aio::MultiplexedConnection};
+#[cfg(feature = "smol")]
+use smol_timeout::TimeoutExt;
 use std::{
     sync::LazyLock,
     task::{Context, Poll},
@@ -107,7 +109,13 @@ where
             };
 
             if let Some(duration) = self.timeout {
-                timeout(duration, fut).map(|res| res.ok()).boxed()
+                #[cfg(feature = "tokio")]
+                {
+                    timeout(duration, fut).map(|res| res.ok()).boxed()
+                }
+
+                #[cfg(feature = "smol")]
+                fut.timeout(duration).boxed()
             } else {
                 fut.map(Some).boxed()
             }

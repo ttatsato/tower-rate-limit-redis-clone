@@ -16,6 +16,7 @@ futures = { version = "0.3.31", default-features = false }
 http = "1.3.1"
 pin-project = "1.1.10"
 redis = "0.32.5"
+smol-timeout = { version = "0.6.1", optional = true }
 tokio = { version = "1.47.1", optional = true }
 tower = "0.5.2"
 tracing = { version = "0.1.41", optional = true }
@@ -33,5 +34,5 @@ tracing-subscriber = { version = "0.3.20", default-features = false, features = 
 [features]
 default = ["tokio"]
 tokio = ["dep:tokio", "redis/tokio-comp"]
-smol = ["redis/smol-comp"]
+smol = ["dep:smol-timeout", "redis/smol-comp"]
 tracing = ["dep:tracing"]
