@@ -8,6 +8,7 @@ use cfg_if::cfg_if;
 
 cfg_if! {
     if #[cfg(all(any(feature = "tokio", feature = "smol"), not(all(feature = "tokio", feature = "smol"))))] {
+        mod config;
         mod future;
         mod key_extractor;
         mod layer;

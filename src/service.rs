@@ -1,13 +1,12 @@
-use crate::{KeyExtractor, future::ResponseFuture};
+use crate::{KeyExtractor, config::Config, future::ResponseFuture};
 use futures::FutureExt;
 use http::{Request, Response};
-use redis::{Script, aio::MultiplexedConnection};
+use redis::Script;
 #[cfg(feature = "smol")]
 use smol_timeout::TimeoutExt;
 use std::{
     sync::LazyLock,
     task::{Context, Poll},
-    time::Duration,
 };
 #[cfg(feature = "tokio")]
 use tokio::time::timeout;
@@ -28,36 +27,15 @@ where
     K: KeyExtractor,
 {
     inner: S,
-    limit: u16,
-    window: u32,
-    conn: MultiplexedConnection,
-    key_extractor: K,
-    fail_open: bool,
-    timeout: Option<Duration>,
+    config: Config<K>,
 }
 
 impl<S, K> RateLimit<S, K>
 where
     K: KeyExtractor,
 {
-    pub(crate) fn new(
-        inner: S,
-        limit: u16,
-        window: u32,
-        conn: MultiplexedConnection,
-        key_extractor: K,
-        fail_open: bool,
-        timeout: Option<Duration>,
-    ) -> Self {
-        RateLimit {
-            inner,
-            limit,
-            window,
-            conn,
-            key_extractor,
-            fail_open,
-            timeout,
-        }
+    pub(crate) fn new(inner: S, config: Config<K>) -> Self {
+        RateLimit { inner, config }
     }
 }
 
@@ -84,7 +62,7 @@ where
         let key = {
             #[cfg(feature = "tracing")]
             let _key_span_guard = key_span.enter();
-            match self.key_extractor.extract(&req) {
+            match self.config.key_extractor.extract(&req) {
                 Ok(key) => key,
                 Err(res) => return ResponseFuture::ready(res),
             }
@@ -94,10 +72,10 @@ where
         crate::record_key(&key_span, key.clone());
 
         let check_future = {
-            let mut conn = self.conn.clone();
+            let mut conn = self.config.conn.clone();
             let key = key.clone();
-            let limit = self.limit;
-            let window = self.window;
+            let limit = self.config.limit;
+            let window = self.config.window;
 
             let fut = async move {
                 RATE_LIMIT_SCRIPT
@@ -108,7 +86,7 @@ where
                     .await
             };
 
-            if let Some(duration) = self.timeout {
+            if let Some(duration) = self.config.timeout {
                 #[cfg(feature = "tokio")]
                 {
                     timeout(duration, fut).map(|res| res.ok()).boxed()
@@ -122,9 +100,14 @@ where
         };
 
         #[cfg(not(feature = "tracing"))]
-        return ResponseFuture::pending(self.inner.call(req), check_future, self.fail_open);
+        return ResponseFuture::pending(self.inner.call(req), check_future, self.config.fail_open);
 
         #[cfg(feature = "tracing")]
-        ResponseFuture::pending(self.inner.call(req), check_future, self.fail_open, key_span)
+        ResponseFuture::pending(
+            self.inner.call(req),
+            check_future,
+            self.config.fail_open,
+            key_span,
+        )
     }
 }
