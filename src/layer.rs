@@ -1,5 +1,4 @@
 use crate::{KeyExtractor, config::Config, service::RateLimit};
-use buildstructor::buildstructor;
 use redis::aio::MultiplexedConnection;
 use std::time::Duration;
 use tower::Layer;
@@ -12,45 +11,6 @@ where
     config: Config<K>,
 }
 
-#[buildstructor]
-impl<K> RateLimitLayer<K>
-where
-    K: KeyExtractor,
-{
-    #[builder(visibility = "pub")]
-    fn new(
-        conn: MultiplexedConnection,
-        limit: u16,
-        per: Duration,
-        key_extractor: K,
-        fail_open: Option<bool>,
-        timeout: Option<Duration>,
-    ) -> Self {
-        assert!(limit > 0, "limit cannot be 0");
-        let window = per.as_millis();
-        assert!(
-            window >= 1,
-            "window cannot be shorter than 1 millisecond. Got {per:?}",
-        );
-
-        Self {
-            config: Config {
-                conn,
-                limit,
-                window: window.try_into().unwrap_or_else(|_| {
-                    panic!(
-                        "per duration is too long. Max allowed is {:?}, got {per:?}",
-                        Duration::from_millis(u32::MAX.into())
-                    )
-                }),
-                key_extractor,
-                fail_open: fail_open.unwrap_or(true),
-                timeout,
-            },
-        }
-    }
-}
-
 impl<S, K> Layer<S> for RateLimitLayer<K>
 where
     K: KeyExtractor,
@@ -59,5 +19,136 @@ where
 
     fn layer(&self, inner: S) -> Self::Service {
         RateLimit::new(inner, self.config.clone())
+    }
+}
+
+impl<K> RateLimitLayer<K>
+where
+    K: KeyExtractor,
+{
+    pub fn builder() -> RateLimitLayerBuilder<K, false, false, false, false> {
+        RateLimitLayerBuilder {
+            conn: None,
+            key_extractor: None,
+            limit: None,
+            window: None,
+            fail_open: true,
+            timeout: None,
+        }
+    }
+}
+
+pub struct RateLimitLayerBuilder<K, const P0: bool, const P1: bool, const P2: bool, const P3: bool>
+where
+    K: KeyExtractor,
+{
+    conn: Option<MultiplexedConnection>,
+    key_extractor: Option<K>,
+    limit: Option<u16>,
+    window: Option<u32>,
+    fail_open: bool,
+    timeout: Option<Duration>,
+}
+
+impl<K, const P0: bool, const P1: bool, const P2: bool, const P3: bool>
+    RateLimitLayerBuilder<K, P0, P1, P2, P3>
+where
+    K: KeyExtractor,
+{
+    pub fn conn(self, conn: MultiplexedConnection) -> RateLimitLayerBuilder<K, true, P1, P2, P3> {
+        RateLimitLayerBuilder {
+            conn: Some(conn),
+            key_extractor: self.key_extractor,
+            limit: self.limit,
+            window: self.window,
+            fail_open: self.fail_open,
+            timeout: self.timeout,
+        }
+    }
+
+    pub fn key_extractor(self, key_extractor: K) -> RateLimitLayerBuilder<K, P0, true, P2, P3> {
+        RateLimitLayerBuilder {
+            conn: self.conn,
+            key_extractor: Some(key_extractor),
+            limit: self.limit,
+            window: self.window,
+            fail_open: self.fail_open,
+            timeout: self.timeout,
+        }
+    }
+
+    pub fn limit(self, limit: u16) -> RateLimitLayerBuilder<K, P0, P1, true, P3> {
+        assert!(limit > 0, "limit cannot be 0");
+        RateLimitLayerBuilder {
+            conn: self.conn,
+            key_extractor: self.key_extractor,
+            limit: Some(limit),
+            window: self.window,
+            fail_open: self.fail_open,
+            timeout: self.timeout,
+        }
+    }
+
+    pub fn per(self, per: Duration) -> RateLimitLayerBuilder<K, P0, P1, P2, true> {
+        let window = per.as_millis();
+        assert!(
+            window >= 1,
+            "window cannot be shorter than 1 millisecond. Got {per:?}",
+        );
+        RateLimitLayerBuilder {
+            conn: self.conn,
+            key_extractor: self.key_extractor,
+            limit: self.limit,
+            window: Some(window.try_into().unwrap_or_else(|_| {
+                panic!(
+                    "per duration is too long. Max allowed is {:?}, got {per:?}",
+                    Duration::from_millis(u32::MAX.into())
+                )
+            })),
+            fail_open: self.fail_open,
+            timeout: self.timeout,
+        }
+    }
+
+    pub fn fail_open(self, fail_open: bool) -> RateLimitLayerBuilder<K, P0, P1, P2, P3> {
+        RateLimitLayerBuilder {
+            conn: self.conn,
+            key_extractor: self.key_extractor,
+            limit: self.limit,
+            window: self.window,
+            fail_open,
+            timeout: self.timeout,
+        }
+    }
+
+    pub fn timeout(self, timeout: Duration) -> RateLimitLayerBuilder<K, P0, P1, P2, P3> {
+        RateLimitLayerBuilder {
+            conn: self.conn,
+            key_extractor: self.key_extractor,
+            limit: self.limit,
+            window: self.window,
+            fail_open: self.fail_open,
+            timeout: Some(timeout),
+        }
+    }
+}
+
+impl<K> RateLimitLayerBuilder<K, true, true, true, true>
+where
+    K: KeyExtractor,
+{
+    pub fn build(self) -> RateLimitLayer<K> {
+        RateLimitLayer {
+            config: unsafe {
+                Config {
+                    conn: self.conn.unwrap_unchecked(),
+                    key_extractor: self.key_extractor.unwrap_unchecked(),
+                    limit: self.limit.unwrap_unchecked(),
+                    window: self.window.unwrap_unchecked(),
+                    fail_open: self.fail_open,
+                    timeout: self.timeout,
+                }
+            },
+        }
     }
 }
