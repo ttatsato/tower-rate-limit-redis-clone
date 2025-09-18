@@ -93,6 +93,32 @@ impl KeyExtractor for MultiKeyExtractor {
     }
 }
 
+#[derive(Clone)]
+pub struct FallibleKeyExtractor {
+    key: Option<String>,
+}
+
+impl FallibleKeyExtractor {
+    pub fn new(should_fail: bool) -> Self {
+        Self {
+            key: if should_fail { None } else { Some(nanoid!()) },
+        }
+    }
+}
+
+impl KeyExtractor for FallibleKeyExtractor {
+    type Key = String;
+    type ErrorBody = Body;
+
+    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+        self.key.clone().ok_or_else(|| {
+            let mut res = Response::new(Body::from(()));
+            *res.status_mut() = StatusCode::IM_A_TEAPOT;
+            res
+        })
+    }
+}
+
 #[cfg(feature = "tracing")]
 pub mod tracing {
     use super::*;
