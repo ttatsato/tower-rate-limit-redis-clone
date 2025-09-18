@@ -1,4 +1,4 @@
-use crate::helper::{self, DEFAULT_DURATION, TIMEOUT, UniqueKeyExtractor};
+use crate::helper::{self, DEFAULT_DURATION, TIMEOUT, UniqueKeyResolver};
 use http::StatusCode;
 use tower_rate_limit_redis::RateLimitLayer;
 
@@ -9,7 +9,7 @@ async fn fail_open_works_for_connection_closed() {
         .conn(conn.clone())
         .limit(1)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .fail_open(true)
         .build();
     let client = helper::start_app(layer).await;
@@ -26,7 +26,7 @@ async fn fail_open_works_for_redis_timeout() {
         .conn(conn.clone())
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .fail_open(true)
         .build();
@@ -44,7 +44,7 @@ async fn fail_open_does_not_pass_if_redis_is_alive() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .fail_open(true)
         .build();
     let client = helper::start_app(layer).await;
@@ -58,7 +58,7 @@ async fn fail_close_works() {
         .conn(conn.clone())
         .limit(1)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;

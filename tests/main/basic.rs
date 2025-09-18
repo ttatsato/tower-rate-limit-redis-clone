@@ -1,4 +1,4 @@
-use crate::helper::{self, DEFAULT_DURATION, UniqueKeyExtractor};
+use crate::helper::{self, DEFAULT_DURATION, UniqueKeyResolver};
 use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
@@ -7,7 +7,7 @@ async fn layer_works() {
         .conn(helper::default_redis_conn().await)
         .limit(u16::MAX)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(1, 0).await;
@@ -21,7 +21,7 @@ async fn too_many_requests() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
@@ -35,7 +35,7 @@ async fn requests_refill() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, 0).await;

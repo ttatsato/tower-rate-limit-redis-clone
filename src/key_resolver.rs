@@ -1,11 +1,11 @@
 use http::{Request, Response};
 use redis::ToRedisArgs;
 
-pub trait KeyExtractor: Clone {
+pub trait KeyResolver: Clone {
     type Key: ToRedisArgs + Clone + Send;
     type ErrorBody;
 
-    fn extract<T>(&self, req: &Request<T>) -> Result<Self::Key, Response<Self::ErrorBody>>;
+    fn key<T>(&self, req: &Request<T>) -> Result<Self::Key, Response<Self::ErrorBody>>;
 }
 
 #[cfg(feature = "tracing")]

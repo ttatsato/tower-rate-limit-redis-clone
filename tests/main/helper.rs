@@ -1,15 +1,15 @@
 mod client;
 mod conn;
 mod container;
-mod key_extractor;
+mod key_resolver;
 mod timeout;
 #[cfg(feature = "tracing")]
 pub mod tracing;
 
 pub use conn::*;
 #[cfg(feature = "tracing")]
-pub use key_extractor::tracing::*;
-pub use key_extractor::*;
+pub use key_resolver::tracing::*;
+pub use key_resolver::*;
 pub use timeout::*;
 
 use axum::{Router, body::Body, routing::get};
@@ -17,13 +17,13 @@ use client::TestClient;
 use http::StatusCode;
 use reqwest::Response;
 use std::time::Duration;
-use tower_rate_limit_redis::{KeyExtractor, RateLimitLayer};
+use tower_rate_limit_redis::{KeyResolver, RateLimitLayer};
 
 pub const DEFAULT_DURATION: Duration = Duration::from_secs(1);
 
 pub async fn start_app<K>(rate_limit_layer: RateLimitLayer<K>) -> TestClient
 where
-    K: KeyExtractor<ErrorBody = Body> + Send + Sync + 'static,
+    K: KeyResolver<ErrorBody = Body> + Send + Sync + 'static,
 {
     let router = Router::new()
         .route(

@@ -1,6 +1,6 @@
 use crate::helper::{
-    self, DEFAULT_DURATION, EmptyKeyExtractor, FailingKeyExtractor, MultiKeyExtractor,
-    NonUtf8KeyExtractor,
+    self, DEFAULT_DURATION, EmptyKeyResolver, FailingKeyResolver, MultiKeyResolver,
+    NonUtf8KeyResolver,
 };
 use http::StatusCode;
 use tower_rate_limit_redis::RateLimitLayer;
@@ -13,19 +13,19 @@ async fn invalid_string_works() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(NonUtf8KeyExtractor::new())
+        .key_resolver(NonUtf8KeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
 }
 
 #[tokio::test]
-async fn return_custom_response_when_key_extractor_fails() {
+async fn return_custom_response_when_key_resolve_fails() {
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
         .limit(helper::rng())
         .per(DEFAULT_DURATION)
-        .key_extractor(FailingKeyExtractor {})
+        .key_resolver(FailingKeyResolver {})
         .build();
     let client = helper::start_app(layer).await;
     client
@@ -34,28 +34,28 @@ async fn return_custom_response_when_key_extractor_fails() {
 }
 
 #[tokio::test]
-async fn empty_key_extractor_works() {
+async fn empty_key_resolver_works() {
     let limit = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(EmptyKeyExtractor {})
+        .key_resolver(EmptyKeyResolver {})
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
 }
 
 #[tokio::test]
-async fn multi_key_extractor_works() {
+async fn multi_key_resolver_works() {
     let limit = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(MultiKeyExtractor::new())
+        .key_resolver(MultiKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;

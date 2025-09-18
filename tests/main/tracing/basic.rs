@@ -1,4 +1,4 @@
-use crate::helper::{self, DEFAULT_DURATION, UniqueKeyExtractor, tracing::EVENT_RATE_LIMITED};
+use crate::helper::{self, DEFAULT_DURATION, UniqueKeyResolver, tracing::EVENT_RATE_LIMITED};
 use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
@@ -9,7 +9,7 @@ async fn spans_are_entered_and_closed_when_passed() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, 0).await;
@@ -25,7 +25,7 @@ async fn spans_are_entered_and_closed_when_blocked() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
@@ -41,7 +41,7 @@ async fn emit_event_when_rate_limit_exceeded() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;

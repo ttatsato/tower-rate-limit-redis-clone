@@ -1,4 +1,4 @@
-use crate::helper::{self, UniqueKeyExtractor};
+use crate::helper::{self, UniqueKeyResolver};
 use std::time::Duration;
 use tower_rate_limit_redis::RateLimitLayer;
 
@@ -9,7 +9,7 @@ async fn retry_after_header_not_too_short() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(Duration::from_secs(1) * limit.into())
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, 0).await;
@@ -26,7 +26,7 @@ async fn retry_after_header_not_too_long() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(Duration::from_secs(1) * limit.into())
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, 0).await;

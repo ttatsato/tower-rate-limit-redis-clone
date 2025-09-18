@@ -1,34 +1,34 @@
 use axum::body::Body;
 use http::{Request, Response, StatusCode};
 use nanoid::nanoid;
-use tower_rate_limit_redis::KeyExtractor;
+use tower_rate_limit_redis::KeyResolver;
 
 #[derive(Clone)]
-pub struct UniqueKeyExtractor {
+pub struct UniqueKeyResolver {
     pub key: String,
 }
 
-impl UniqueKeyExtractor {
+impl UniqueKeyResolver {
     pub fn new() -> Self {
         Self { key: nanoid!() }
     }
 }
 
-impl KeyExtractor for UniqueKeyExtractor {
+impl KeyResolver for UniqueKeyResolver {
     type Key = String;
     type ErrorBody = Body;
 
-    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
         Ok(self.key.clone())
     }
 }
 
 #[derive(Clone)]
-pub struct NonUtf8KeyExtractor {
+pub struct NonUtf8KeyResolver {
     pub key: Vec<u8>,
 }
 
-impl NonUtf8KeyExtractor {
+impl NonUtf8KeyResolver {
     pub fn new() -> Self {
         Self {
             key: vec![0xff, 0xfe, 0xfd, 0],
@@ -36,23 +36,23 @@ impl NonUtf8KeyExtractor {
     }
 }
 
-impl KeyExtractor for NonUtf8KeyExtractor {
+impl KeyResolver for NonUtf8KeyResolver {
     type Key = Vec<u8>;
     type ErrorBody = Body;
 
-    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
         Ok(self.key.clone())
     }
 }
 
 #[derive(Clone)]
-pub struct FailingKeyExtractor {}
+pub struct FailingKeyResolver {}
 
-impl KeyExtractor for FailingKeyExtractor {
+impl KeyResolver for FailingKeyResolver {
     type Key = Vec<u8>;
     type ErrorBody = Body;
 
-    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
         let mut res = Response::new(Body::from(()));
         *res.status_mut() = StatusCode::IM_A_TEAPOT;
         Err(res)
@@ -60,23 +60,23 @@ impl KeyExtractor for FailingKeyExtractor {
 }
 
 #[derive(Clone)]
-pub struct EmptyKeyExtractor {}
+pub struct EmptyKeyResolver {}
 
-impl KeyExtractor for EmptyKeyExtractor {
+impl KeyResolver for EmptyKeyResolver {
     type Key = Vec<u8>;
     type ErrorBody = Body;
 
-    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
         Ok(vec![])
     }
 }
 
 #[derive(Clone)]
-pub struct MultiKeyExtractor {
+pub struct MultiKeyResolver {
     pub key: Vec<String>,
 }
 
-impl MultiKeyExtractor {
+impl MultiKeyResolver {
     pub fn new() -> Self {
         Self {
             key: vec![nanoid!(), nanoid!()],
@@ -84,21 +84,21 @@ impl MultiKeyExtractor {
     }
 }
 
-impl KeyExtractor for MultiKeyExtractor {
+impl KeyResolver for MultiKeyResolver {
     type Key = Vec<String>;
     type ErrorBody = Body;
 
-    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
         Ok(self.key.clone())
     }
 }
 
 #[derive(Clone)]
-pub struct FallibleKeyExtractor {
+pub struct FallibleKeyResolver {
     key: Option<String>,
 }
 
-impl FallibleKeyExtractor {
+impl FallibleKeyResolver {
     pub fn new(should_fail: bool) -> Self {
         Self {
             key: if should_fail { None } else { Some(nanoid!()) },
@@ -106,11 +106,11 @@ impl FallibleKeyExtractor {
     }
 }
 
-impl KeyExtractor for FallibleKeyExtractor {
+impl KeyResolver for FallibleKeyResolver {
     type Key = String;
     type ErrorBody = Body;
 
-    fn extract<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
         self.key.clone().ok_or_else(|| {
             let mut res = Response::new(Body::from(()));
             *res.status_mut() = StatusCode::IM_A_TEAPOT;
@@ -126,24 +126,21 @@ pub mod tracing {
     use ::tracing::event;
 
     #[derive(Clone)]
-    pub struct TracingKeyExtractor {
+    pub struct TracingKeyResolver {
         key: String,
     }
 
-    impl TracingKeyExtractor {
+    impl TracingKeyResolver {
         pub fn new() -> Self {
             Self { key: nanoid!() }
         }
     }
 
-    impl KeyExtractor for TracingKeyExtractor {
+    impl KeyResolver for TracingKeyResolver {
         type Key = String;
         type ErrorBody = Body;
 
-        fn extract<T>(
-            &self,
-            _req: &Request<T>,
-        ) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+        fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
             event!(EVENT_PARSING.1, "{}", EVENT_PARSING.0);
             Ok(self.key.clone())
         }

@@ -10,11 +10,11 @@ cfg_if! {
     if #[cfg(all(any(feature = "tokio", feature = "smol"), not(all(feature = "tokio", feature = "smol"))))] {
         mod config;
         mod future;
-        mod key_extractor;
+        mod key_resolver;
         mod layer;
         mod service;
 
-        pub use key_extractor::*;
+        pub use key_resolver::*;
         pub use layer::*;
     }
 }

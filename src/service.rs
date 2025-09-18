@@ -1,4 +1,4 @@
-use crate::{KeyExtractor, config::Config, future::ResponseFuture};
+use crate::{KeyResolver, config::Config, future::ResponseFuture};
 use futures::FutureExt;
 use http::{Request, Response};
 use redis::Script;
@@ -24,7 +24,7 @@ static RATE_LIMIT_SCRIPT: LazyLock<Script> = LazyLock::new(|| {
 #[derive(Debug, Clone)]
 pub struct RateLimit<S, K>
 where
-    K: KeyExtractor,
+    K: KeyResolver,
 {
     inner: S,
     config: Config<K>,
@@ -32,7 +32,7 @@ where
 
 impl<S, K> RateLimit<S, K>
 where
-    K: KeyExtractor,
+    K: KeyResolver,
 {
     pub(crate) fn new(inner: S, config: Config<K>) -> Self {
         RateLimit { inner, config }
@@ -42,7 +42,7 @@ where
 impl<S, K, ReqBody, ResBody> Service<Request<ReqBody>> for RateLimit<S, K>
 where
     S: Service<Request<ReqBody>, Response = Response<ResBody>>,
-    K: KeyExtractor<ErrorBody = ResBody>,
+    K: KeyResolver<ErrorBody = ResBody>,
     for<'a> K::Key: 'a,
     ResBody: Default,
 {
@@ -62,7 +62,7 @@ where
         let key = {
             #[cfg(feature = "tracing")]
             let _key_span_guard = key_span.enter();
-            match self.config.key_extractor.extract(&req) {
+            match self.config.key_resolver.key(&req) {
                 Ok(key) => key,
                 Err(res) => return ResponseFuture::ready(res),
             }

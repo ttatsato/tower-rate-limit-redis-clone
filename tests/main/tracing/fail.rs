@@ -1,5 +1,5 @@
 use crate::helper::{
-    self, DEFAULT_DURATION, TIMEOUT, UniqueKeyExtractor,
+    self, DEFAULT_DURATION, TIMEOUT, UniqueKeyResolver,
     tracing::{EVENT_CHECK_FAILED, EVENT_FAILING_OPEN, EVENT_TIMED_OUT},
 };
 use http::StatusCode;
@@ -14,7 +14,7 @@ async fn emit_event_when_failed() {
         .conn(conn.clone())
         .limit(1)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
@@ -33,7 +33,7 @@ async fn failed_events_have_error_field() {
         .conn(conn.clone())
         .limit(1)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
@@ -52,7 +52,7 @@ async fn emit_event_when_failing_open() {
         .conn(conn.clone())
         .limit(1)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .fail_open(true)
         .build();
     let client = helper::start_app(layer).await;
@@ -70,7 +70,7 @@ async fn emit_event_when_timed_out() {
         .conn(conn.clone())
         .limit(u16::MAX)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .build();
     let client = helper::start_app(layer).await;

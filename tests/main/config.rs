@@ -1,4 +1,4 @@
-use crate::helper::{self, DEFAULT_DURATION, FallibleKeyExtractor, TIMEOUT, UniqueKeyExtractor};
+use crate::helper::{self, DEFAULT_DURATION, FallibleKeyResolver, TIMEOUT, UniqueKeyResolver};
 use http::StatusCode;
 use std::time::Duration;
 use tower_rate_limit_redis::RateLimitLayer;
@@ -10,7 +10,7 @@ async fn limit_is_zero() {
         .conn(helper::default_redis_conn().await)
         .limit(0)
         .per(Duration::from_millis(1))
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
 }
 
@@ -21,7 +21,7 @@ async fn window_is_zero() {
         .conn(helper::default_redis_conn().await)
         .limit(1)
         .per(Duration::from_millis(0))
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
 }
 
@@ -32,7 +32,7 @@ async fn window_is_shorter_than_one_ms() {
         .conn(helper::default_redis_conn().await)
         .limit(1)
         .per(Duration::from_nanos(999))
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
 }
 
@@ -43,7 +43,7 @@ async fn window_is_loner_than_u32_max() {
         .conn(helper::default_redis_conn().await)
         .limit(1)
         .per(Duration::from_millis(u32::MAX as u64 + 1))
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
 }
 
@@ -57,7 +57,7 @@ async fn overwrite_conn() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
@@ -65,13 +65,13 @@ async fn overwrite_conn() {
 }
 
 #[tokio::test]
-async fn overwrite_key_extractor() {
+async fn overwrite_key_resolver() {
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
         .limit(helper::rng())
         .per(DEFAULT_DURATION)
-        .key_extractor(FallibleKeyExtractor::new(false))
-        .key_extractor(FallibleKeyExtractor::new(true))
+        .key_resolver(FallibleKeyResolver::new(false))
+        .key_resolver(FallibleKeyResolver::new(true))
         .build();
     let client = helper::start_app(layer).await;
     client
@@ -88,7 +88,7 @@ async fn overwrite_limit() {
         .limit(1)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
@@ -104,7 +104,7 @@ async fn overwrite_window() {
         .limit(limit)
         .per(DEFAULT_DURATION)
         .per(Duration::from_millis(0))
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
@@ -117,7 +117,7 @@ async fn overwrite_fail_open_with_false() {
         .conn(conn.clone())
         .limit(1)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .fail_open(true)
         .fail_open(false)
         .build();
@@ -135,7 +135,7 @@ async fn overwrite_timeout() {
         .conn(conn.clone())
         .limit(u16::MAX)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .timeout(TIMEOUT + Duration::from_secs(2))
         .build();

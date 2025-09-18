@@ -1,4 +1,4 @@
-use crate::helper::{self, DEFAULT_DURATION, TIMEOUT, UniqueKeyExtractor};
+use crate::helper::{self, DEFAULT_DURATION, TIMEOUT, UniqueKeyResolver};
 use http::StatusCode;
 use tower_rate_limit_redis::RateLimitLayer;
 
@@ -8,7 +8,7 @@ async fn naturally_not_timed_out() {
         .conn(helper::default_redis_conn().await)
         .limit(u16::MAX)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .build();
     let client = helper::start_app(layer).await;
@@ -24,7 +24,7 @@ async fn simulation_works() {
         .conn(conn.clone())
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .build();
     let client = helper::start_app(layer).await;
@@ -40,7 +40,7 @@ async fn timed_out() {
         .conn(conn.clone())
         .limit(u16::MAX)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .build();
     let client = helper::start_app(layer).await;
@@ -58,7 +58,7 @@ async fn do_not_time_out_if_no_timeout_is_set() {
         .conn(conn.clone())
         .limit(u16::MAX)
         .per(DEFAULT_DURATION)
-        .key_extractor(UniqueKeyExtractor::new())
+        .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     helper::redis_sleep(conn.clone(), TIMEOUT.as_secs() + 1);
