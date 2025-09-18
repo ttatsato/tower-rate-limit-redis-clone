@@ -38,8 +38,13 @@ where
     }
 }
 
-pub struct RateLimitLayerBuilder<K, const P0: bool, const P1: bool, const P2: bool, const P3: bool>
-where
+pub struct RateLimitLayerBuilder<
+    K,
+    const CONN: bool,
+    const KEY_EXTRACTOR: bool,
+    const LIMIT: bool,
+    const PER: bool,
+> where
     K: KeyExtractor,
 {
     conn: Option<MultiplexedConnection>,
@@ -50,12 +55,15 @@ where
     timeout: Option<Duration>,
 }
 
-impl<K, const P0: bool, const P1: bool, const P2: bool, const P3: bool>
-    RateLimitLayerBuilder<K, P0, P1, P2, P3>
+impl<K, const CONN: bool, const KEY_EXTRACTOR: bool, const LIMIT: bool, const PER: bool>
+    RateLimitLayerBuilder<K, CONN, KEY_EXTRACTOR, LIMIT, PER>
 where
     K: KeyExtractor,
 {
-    pub fn conn(self, conn: MultiplexedConnection) -> RateLimitLayerBuilder<K, true, P1, P2, P3> {
+    pub fn conn(
+        self,
+        conn: MultiplexedConnection,
+    ) -> RateLimitLayerBuilder<K, true, KEY_EXTRACTOR, LIMIT, PER> {
         RateLimitLayerBuilder {
             conn: Some(conn),
             key_extractor: self.key_extractor,
@@ -66,7 +74,10 @@ where
         }
     }
 
-    pub fn key_extractor(self, key_extractor: K) -> RateLimitLayerBuilder<K, P0, true, P2, P3> {
+    pub fn key_extractor(
+        self,
+        key_extractor: K,
+    ) -> RateLimitLayerBuilder<K, CONN, true, LIMIT, PER> {
         RateLimitLayerBuilder {
             conn: self.conn,
             key_extractor: Some(key_extractor),
@@ -77,7 +88,7 @@ where
         }
     }
 
-    pub fn limit(self, limit: u16) -> RateLimitLayerBuilder<K, P0, P1, true, P3> {
+    pub fn limit(self, limit: u16) -> RateLimitLayerBuilder<K, CONN, KEY_EXTRACTOR, true, PER> {
         assert!(limit > 0, "limit cannot be 0");
         RateLimitLayerBuilder {
             conn: self.conn,
@@ -89,7 +100,7 @@ where
         }
     }
 
-    pub fn per(self, per: Duration) -> RateLimitLayerBuilder<K, P0, P1, P2, true> {
+    pub fn per(self, per: Duration) -> RateLimitLayerBuilder<K, CONN, KEY_EXTRACTOR, LIMIT, true> {
         let window = per.as_millis();
         assert!(
             window >= 1,
@@ -110,7 +121,10 @@ where
         }
     }
 
-    pub fn fail_open(self, fail_open: bool) -> RateLimitLayerBuilder<K, P0, P1, P2, P3> {
+    pub fn fail_open(
+        self,
+        fail_open: bool,
+    ) -> RateLimitLayerBuilder<K, CONN, KEY_EXTRACTOR, LIMIT, PER> {
         RateLimitLayerBuilder {
             conn: self.conn,
             key_extractor: self.key_extractor,
@@ -121,7 +135,10 @@ where
         }
     }
 
-    pub fn timeout(self, timeout: Duration) -> RateLimitLayerBuilder<K, P0, P1, P2, P3> {
+    pub fn timeout(
+        self,
+        timeout: Duration,
+    ) -> RateLimitLayerBuilder<K, CONN, KEY_EXTRACTOR, LIMIT, PER> {
         RateLimitLayerBuilder {
             conn: self.conn,
             key_extractor: self.key_extractor,
