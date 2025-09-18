@@ -50,3 +50,18 @@ async fn timed_out() {
         .await;
     helper::rm_container(container, conn).await;
 }
+
+#[tokio::test]
+async fn do_not_time_out_if_no_timeout_is_set() {
+    let (container, conn) = helper::next_redis_conn().await;
+    let layer = RateLimitLayer::builder()
+        .conn(conn.clone())
+        .limit(u16::MAX)
+        .per(DEFAULT_DURATION)
+        .key_extractor(UniqueKeyExtractor::new())
+        .build();
+    let client = helper::start_app(layer).await;
+    helper::redis_sleep(conn.clone(), TIMEOUT.as_secs() + 1);
+    client.assert_allowed_blocked(1, 0).await;
+    helper::rm_container(container, conn).await;
+}
