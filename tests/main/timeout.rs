@@ -10,7 +10,6 @@ async fn naturally_not_timed_out() {
         .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
         .timeout(TIMEOUT)
-        .fail_open(false)
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(1, 0).await;
@@ -27,7 +26,6 @@ async fn simulation_works() {
         .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
         .timeout(TIMEOUT)
-        .fail_open(false)
         .build();
     let client = helper::start_app(layer).await;
     helper::redis_sleep(conn.clone(), TIMEOUT.as_secs() - 1);
@@ -44,7 +42,6 @@ async fn timed_out() {
         .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
         .timeout(TIMEOUT)
-        .fail_open(false)
         .build();
     let client = helper::start_app(layer).await;
     helper::redis_sleep(conn.clone(), TIMEOUT.as_secs() + 1);

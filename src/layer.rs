@@ -32,7 +32,7 @@ where
             key_extractor: None,
             limit: None,
             window: None,
-            fail_open: true,
+            fail_open: false,
             timeout: None,
         }
     }

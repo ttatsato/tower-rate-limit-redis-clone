@@ -18,7 +18,9 @@ async fn emit_event_when_failed() {
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
-    client.assert_allowed_blocked(sent, 0).await;
+    client
+        .assert_n_status(sent, StatusCode::INTERNAL_SERVER_ERROR)
+        .await;
     tester.assert_n_events(sent, EVENT_CHECK_FAILED);
 }
 
@@ -35,7 +37,9 @@ async fn failed_events_have_error_field() {
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
-    client.assert_allowed_blocked(sent, 0).await;
+    client
+        .assert_n_status(sent, StatusCode::INTERNAL_SERVER_ERROR)
+        .await;
     tester.assert_events_have_field(EVENT_CHECK_FAILED, "error");
 }
 
@@ -67,7 +71,6 @@ async fn emit_event_when_timed_out() {
         .limit(u16::MAX)
         .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
-        .fail_open(false)
         .timeout(TIMEOUT)
         .build();
     let client = helper::start_app(layer).await;

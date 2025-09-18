@@ -56,7 +56,6 @@ async fn multi_key_extractor_works() {
         .limit(limit)
         .per(DEFAULT_DURATION)
         .key_extractor(MultiKeyExtractor::new())
-        .fail_open(false)
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;

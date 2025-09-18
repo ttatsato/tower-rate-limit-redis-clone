@@ -59,7 +59,6 @@ async fn fail_close_works() {
         .limit(1)
         .per(DEFAULT_DURATION)
         .key_extractor(UniqueKeyExtractor::new())
-        .fail_open(false)
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
