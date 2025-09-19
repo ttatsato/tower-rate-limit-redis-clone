@@ -67,7 +67,7 @@ async fn empty_key() {
         .conn(conn.clone())
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_resolver(EmptyKeyResolver {})
+        .key_resolver(EmptyKeyResolver)
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
@@ -83,7 +83,7 @@ async fn no_key() {
         .conn(conn.clone())
         .limit(helper::rng())
         .per(DEFAULT_DURATION)
-        .key_resolver(NoKeyResolver {})
+        .key_resolver(NoKeyResolver)
         .build();
     let client = helper::start_app(layer).await;
     client

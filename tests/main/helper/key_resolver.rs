@@ -47,7 +47,7 @@ impl KeyResolver for NonUtf8KeyResolver {
 }
 
 #[derive(Clone)]
-pub struct FailingKeyResolver {}
+pub struct FailingKeyResolver;
 
 impl KeyResolver for FailingKeyResolver {
     type Key = Vec<u8>;
@@ -61,7 +61,7 @@ impl KeyResolver for FailingKeyResolver {
 }
 
 #[derive(Clone)]
-pub struct EmptyKeyResolver {}
+pub struct EmptyKeyResolver;
 
 impl KeyResolver for EmptyKeyResolver {
     type Key = Vec<u8>;
@@ -73,7 +73,7 @@ impl KeyResolver for EmptyKeyResolver {
 }
 
 #[derive(Clone)]
-pub struct EmptyRedisArgs {}
+pub struct EmptyRedisArgs;
 
 impl ToRedisArgs for EmptyRedisArgs {
     fn write_redis_args<W>(&self, _out: &mut W)
@@ -84,14 +84,14 @@ impl ToRedisArgs for EmptyRedisArgs {
 }
 
 #[derive(Clone)]
-pub struct NoKeyResolver {}
+pub struct NoKeyResolver;
 
 impl KeyResolver for NoKeyResolver {
     type Key = EmptyRedisArgs;
     type ErrorBody = Body;
 
     fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
-        Ok(EmptyRedisArgs {}) // .to_redis_args() -> []
+        Ok(EmptyRedisArgs) // .to_redis_args() -> []
     }
 }
 

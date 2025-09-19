@@ -25,7 +25,7 @@ async fn return_custom_response_when_key_resolve_fails() {
         .conn(helper::default_redis_conn().await)
         .limit(helper::rng())
         .per(DEFAULT_DURATION)
-        .key_resolver(FailingKeyResolver {})
+        .key_resolver(FailingKeyResolver)
         .build();
     let client = helper::start_app(layer).await;
     client
@@ -41,7 +41,7 @@ async fn empty_key_resolver_works() {
         .conn(helper::default_redis_conn().await)
         .limit(limit)
         .per(DEFAULT_DURATION)
-        .key_resolver(EmptyKeyResolver {})
+        .key_resolver(EmptyKeyResolver)
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
@@ -53,7 +53,7 @@ async fn no_key_resolver_fails_with_500() {
         .conn(helper::default_redis_conn().await)
         .limit(helper::rng())
         .per(DEFAULT_DURATION)
-        .key_resolver(NoKeyResolver {})
+        .key_resolver(NoKeyResolver)
         .build();
     let client = helper::start_app(layer).await;
     client
