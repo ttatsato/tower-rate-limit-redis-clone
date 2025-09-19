@@ -1,6 +1,7 @@
 use axum::body::Body;
 use http::{Request, Response, StatusCode};
 use nanoid::nanoid;
+use redis::{RedisWrite, ToRedisArgs};
 use tower_rate_limit_redis::KeyResolver;
 
 #[derive(Clone)]
@@ -67,7 +68,30 @@ impl KeyResolver for EmptyKeyResolver {
     type ErrorBody = Body;
 
     fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
-        Ok(vec![])
+        Ok(vec![]) // .to_redis_args() -> [[]]
+    }
+}
+
+#[derive(Clone)]
+pub struct EmptyRedisArgs {}
+
+impl ToRedisArgs for EmptyRedisArgs {
+    fn write_redis_args<W>(&self, _out: &mut W)
+    where
+        W: ?Sized + RedisWrite,
+    {
+    }
+}
+
+#[derive(Clone)]
+pub struct NoKeyResolver {}
+
+impl KeyResolver for NoKeyResolver {
+    type Key = EmptyRedisArgs;
+    type ErrorBody = Body;
+
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+        Ok(EmptyRedisArgs {}) // .to_redis_args() -> []
     }
 }
 

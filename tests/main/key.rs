@@ -1,5 +1,5 @@
 use crate::helper::{
-    self, DEFAULT_DURATION, EmptyKeyResolver, FailingKeyResolver, MultiKeyResolver,
+    self, DEFAULT_DURATION, EmptyKeyResolver, FailingKeyResolver, MultiKeyResolver, NoKeyResolver,
     NonUtf8KeyResolver,
 };
 use http::StatusCode;
@@ -45,6 +45,20 @@ async fn empty_key_resolver_works() {
         .build();
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
+}
+
+#[tokio::test]
+async fn no_key_resolver_fails_with_500() {
+    let layer = RateLimitLayer::builder()
+        .conn(helper::default_redis_conn().await)
+        .limit(helper::rng())
+        .per(DEFAULT_DURATION)
+        .key_resolver(NoKeyResolver {})
+        .build();
+    let client = helper::start_app(layer).await;
+    client
+        .assert_n_status(helper::rng(), StatusCode::INTERNAL_SERVER_ERROR)
+        .await;
 }
 
 #[tokio::test]

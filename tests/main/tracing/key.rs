@@ -1,7 +1,8 @@
 use crate::helper::{
-    self, DEFAULT_DURATION, EmptyKeyResolver, MultiKeyResolver, NonUtf8KeyResolver,
+    self, DEFAULT_DURATION, EmptyKeyResolver, MultiKeyResolver, NoKeyResolver, NonUtf8KeyResolver,
     TracingKeyResolver, UniqueKeyResolver, tracing::EVENT_PARSING,
 };
+use http::StatusCode;
 use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
@@ -71,6 +72,24 @@ async fn empty_key() {
     let client = helper::start_app(layer).await;
     client.assert_allowed_blocked(limit, extra).await;
     tester.assert_spans_have_field("key", "");
+    helper::rm_container(container, conn).await;
+}
+
+#[tokio::test]
+async fn no_key() {
+    let (tester, _guard) = helper::tracing::set_subscriber();
+    let (container, conn) = helper::next_redis_conn().await; // key not unique
+    let layer = RateLimitLayer::builder()
+        .conn(conn.clone())
+        .limit(helper::rng())
+        .per(DEFAULT_DURATION)
+        .key_resolver(NoKeyResolver {})
+        .build();
+    let client = helper::start_app(layer).await;
+    client
+        .assert_n_status(helper::rng(), StatusCode::INTERNAL_SERVER_ERROR)
+        .await;
+    tester.assert_spans_have_field("key", &helper::tracing::format_bytes(&[][..]));
     helper::rm_container(container, conn).await;
 }
 
