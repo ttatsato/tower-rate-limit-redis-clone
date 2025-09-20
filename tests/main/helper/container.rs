@@ -17,7 +17,7 @@ impl Container for KvContainer {
     }
 
     fn image(&self, _: podi::Sealed) -> &str {
-        "valkey/valkey:9.0.0-rc1-alpine3.22"
+        "valkey:alpine"
     }
 
     fn args(&self, _: podi::Sealed) -> Vec<&str> {
