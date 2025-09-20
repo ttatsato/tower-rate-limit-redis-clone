@@ -3,6 +3,9 @@ use redis::aio::MultiplexedConnection;
 use std::time::Duration;
 use tower::Layer;
 
+/// Enforces the number of requests the underlying service can handle over a period of time.
+///
+/// Construct using [`RateLimitLayerBuilder::build`], with the builder obtained from [`RateLimitLayer::builder`].
 #[derive(Debug, Clone)]
 pub struct RateLimitLayer<K>
 where
@@ -26,6 +29,7 @@ impl<K> RateLimitLayer<K>
 where
     K: KeyResolver,
 {
+    /// Returns a new builder for configuring the layer.
     pub fn builder() -> RateLimitLayerBuilder<K, false, false, false, false> {
         RateLimitLayerBuilder {
             conn: None,
@@ -38,6 +42,16 @@ where
     }
 }
 
+/// Builder for [`RateLimitLayer`].
+///
+/// Uses const generics to enforce these required fields are set at compile time:
+/// - `conn`
+/// - `key_resolver`
+/// - `limit`
+/// - `per`
+///
+/// Each method consumes `self` and returns a new builder.
+/// Clone the builder first if you need to branch configurations.
 #[derive(Debug, Clone)]
 pub struct RateLimitLayerBuilder<
     K,
@@ -61,6 +75,7 @@ impl<K, const CONN: bool, const KEY_RESOLVER: bool, const LIMIT: bool, const PER
 where
     K: KeyResolver,
 {
+    /// Sets the Redis connection.
     pub fn conn(
         self,
         conn: MultiplexedConnection,
@@ -75,6 +90,7 @@ where
         }
     }
 
+    /// Sets the key resolver.
     pub fn key_resolver(self, key_resolver: K) -> RateLimitLayerBuilder<K, CONN, true, LIMIT, PER> {
         RateLimitLayerBuilder {
             conn: self.conn,
@@ -86,6 +102,9 @@ where
         }
     }
 
+    /// Sets the number of requests allowed in the time window.
+    ///
+    /// Panics if `limit == 0`.
     pub fn limit(self, limit: u16) -> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, true, PER> {
         assert!(limit > 0, "limit cannot be 0");
         RateLimitLayerBuilder {
@@ -98,6 +117,9 @@ where
         }
     }
 
+    /// Sets the duration of the rate-limit window.
+    ///
+    /// Panics if less than 1ms or greater than `u32::MAX` milliseconds.
     pub fn per(self, per: Duration) -> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, LIMIT, true> {
         let window = per.as_millis();
         assert!(
@@ -119,6 +141,9 @@ where
         }
     }
 
+    /// Sets whether to allow requests if Redis is unavailable.
+    ///
+    /// Defaults to `false`.
     pub fn fail_open(
         self,
         fail_open: bool,
@@ -133,6 +158,9 @@ where
         }
     }
 
+    /// Sets a timeout to Redis operations.
+    ///
+    /// Defaults to no timeout.
     pub fn timeout(
         self,
         timeout: Duration,
@@ -152,6 +180,7 @@ impl<K> RateLimitLayerBuilder<K, true, true, true, true>
 where
     K: KeyResolver,
 {
+    /// Builds the layer.
     pub fn build(self) -> RateLimitLayer<K> {
         RateLimitLayer {
             config: unsafe {
