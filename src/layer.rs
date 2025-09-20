@@ -38,6 +38,7 @@ where
     }
 }
 
+#[derive(Debug, Clone)]
 pub struct RateLimitLayerBuilder<
     K,
     const CONN: bool,
