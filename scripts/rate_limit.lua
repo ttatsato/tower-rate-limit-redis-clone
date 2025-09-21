@@ -3,9 +3,9 @@
 redis.replicate_commands()
 
 local key = KEYS[1]
-local limit = ARGV[1]
-local window = ARGV[2] * 1000 -- ms to us
-local emission_interval = math.floor(window / limit + 0.5)
+local capacity = ARGV[1]
+local emission_interval = ARGV[2] * 1000 -- ms to us
+local window = capacity * emission_interval
 
 local now = redis.call("TIME")
 local sep_1_2025 = 1756684800 -- relative epoch to reduce int size; works for ~31.7 years

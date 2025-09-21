@@ -34,8 +34,8 @@ where
         RateLimitLayerBuilder {
             conn: None,
             key_resolver: None,
-            limit: None,
-            window: None,
+            capacity: None,
+            emission_interval: None,
             fail_open: false,
             timeout: None,
         }
@@ -47,8 +47,8 @@ where
 /// Uses const generics to enforce these required fields are set at compile time:
 /// - `conn`
 /// - `key_resolver`
-/// - `limit`
-/// - `per`
+/// - `capacity`
+/// - `emission_interval`
 ///
 /// Each method consumes `self` and returns a new builder.
 /// Clone the builder first if you need to branch configurations.
@@ -57,21 +57,26 @@ pub struct RateLimitLayerBuilder<
     K,
     const CONN: bool,
     const KEY_RESOLVER: bool,
-    const LIMIT: bool,
-    const PER: bool,
+    const CAPACITY: bool,
+    const EMISSION_INTERVAL: bool,
 > where
     K: KeyResolver,
 {
     conn: Option<MultiplexedConnection>,
     key_resolver: Option<K>,
-    limit: Option<u16>,
-    window: Option<u32>,
+    capacity: Option<u16>,
+    emission_interval: Option<u32>,
     fail_open: bool,
     timeout: Option<Duration>,
 }
 
-impl<K, const CONN: bool, const KEY_RESOLVER: bool, const LIMIT: bool, const PER: bool>
-    RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, LIMIT, PER>
+impl<
+    K,
+    const CONN: bool,
+    const KEY_RESOLVER: bool,
+    const CAPACITY: bool,
+    const EMISSION_INTERVAL: bool,
+> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, CAPACITY, EMISSION_INTERVAL>
 where
     K: KeyResolver,
 {
@@ -79,60 +84,69 @@ where
     pub fn conn(
         self,
         conn: MultiplexedConnection,
-    ) -> RateLimitLayerBuilder<K, true, KEY_RESOLVER, LIMIT, PER> {
+    ) -> RateLimitLayerBuilder<K, true, KEY_RESOLVER, CAPACITY, EMISSION_INTERVAL> {
         RateLimitLayerBuilder {
             conn: Some(conn),
             key_resolver: self.key_resolver,
-            limit: self.limit,
-            window: self.window,
+            capacity: self.capacity,
+            emission_interval: self.emission_interval,
             fail_open: self.fail_open,
             timeout: self.timeout,
         }
     }
 
     /// Sets the key resolver.
-    pub fn key_resolver(self, key_resolver: K) -> RateLimitLayerBuilder<K, CONN, true, LIMIT, PER> {
+    pub fn key_resolver(
+        self,
+        key_resolver: K,
+    ) -> RateLimitLayerBuilder<K, CONN, true, CAPACITY, EMISSION_INTERVAL> {
         RateLimitLayerBuilder {
             conn: self.conn,
             key_resolver: Some(key_resolver),
-            limit: self.limit,
-            window: self.window,
+            capacity: self.capacity,
+            emission_interval: self.emission_interval,
             fail_open: self.fail_open,
             timeout: self.timeout,
         }
     }
 
-    /// Sets the number of requests allowed in the time window.
+    /// Sets the capacity.
     ///
-    /// Panics if `limit == 0`.
-    pub fn limit(self, limit: u16) -> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, true, PER> {
-        assert!(limit > 0, "limit cannot be 0");
+    /// Panics if `capacity == 0`.
+    pub fn capacity(
+        self,
+        capacity: u16,
+    ) -> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, true, EMISSION_INTERVAL> {
+        assert!(capacity > 0, "capacity cannot be 0");
         RateLimitLayerBuilder {
             conn: self.conn,
             key_resolver: self.key_resolver,
-            limit: Some(limit),
-            window: self.window,
+            capacity: Some(capacity),
+            emission_interval: self.emission_interval,
             fail_open: self.fail_open,
             timeout: self.timeout,
         }
     }
 
-    /// Sets the duration of the rate-limit window.
+    /// Sets the emission interval.
     ///
-    /// Panics if less than 1ms or greater than `u32::MAX` milliseconds.
-    pub fn per(self, per: Duration) -> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, LIMIT, true> {
-        let window = per.as_millis();
+    /// Panics if the duration is less than 1ms or greater than `u32::MAX` milliseconds.
+    pub fn emission_interval(
+        self,
+        emission_interval: Duration,
+    ) -> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, CAPACITY, true> {
+        let ms = emission_interval.as_millis();
         assert!(
-            window >= 1,
-            "window cannot be shorter than 1 millisecond. Got {per:?}",
+            ms >= 1,
+            "emission_interval cannot be shorter than 1 millisecond. Got {emission_interval:?}",
         );
         RateLimitLayerBuilder {
             conn: self.conn,
             key_resolver: self.key_resolver,
-            limit: self.limit,
-            window: Some(window.try_into().unwrap_or_else(|_| {
+            capacity: self.capacity,
+            emission_interval: Some(ms.try_into().unwrap_or_else(|_| {
                 panic!(
-                    "per duration is too long. Max allowed is {:?}, got {per:?}",
+                    "per duration is too long. Max allowed is {:?}, got {emission_interval:?}",
                     Duration::from_millis(u32::MAX.into())
                 )
             })),
@@ -147,12 +161,12 @@ where
     pub fn fail_open(
         self,
         fail_open: bool,
-    ) -> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, LIMIT, PER> {
+    ) -> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, CAPACITY, EMISSION_INTERVAL> {
         RateLimitLayerBuilder {
             conn: self.conn,
             key_resolver: self.key_resolver,
-            limit: self.limit,
-            window: self.window,
+            capacity: self.capacity,
+            emission_interval: self.emission_interval,
             fail_open,
             timeout: self.timeout,
         }
@@ -164,12 +178,12 @@ where
     pub fn timeout(
         self,
         timeout: Duration,
-    ) -> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, LIMIT, PER> {
+    ) -> RateLimitLayerBuilder<K, CONN, KEY_RESOLVER, CAPACITY, EMISSION_INTERVAL> {
         RateLimitLayerBuilder {
             conn: self.conn,
             key_resolver: self.key_resolver,
-            limit: self.limit,
-            window: self.window,
+            capacity: self.capacity,
+            emission_interval: self.emission_interval,
             fail_open: self.fail_open,
             timeout: Some(timeout),
         }
@@ -187,8 +201,8 @@ where
                 Config {
                     conn: self.conn.unwrap_unchecked(),
                     key_resolver: self.key_resolver.unwrap_unchecked(),
-                    limit: self.limit.unwrap_unchecked(),
-                    window: self.window.unwrap_unchecked(),
+                    capacity: self.capacity.unwrap_unchecked(),
+                    emission_interval: self.emission_interval.unwrap_unchecked(),
                     fail_open: self.fail_open,
                     timeout: self.timeout,
                 }

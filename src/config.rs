@@ -9,8 +9,8 @@ where
 {
     pub conn: MultiplexedConnection,
     pub key_resolver: K,
-    pub limit: u16,
-    pub window: u32,
+    pub capacity: u16,
+    pub emission_interval: u32,
     pub fail_open: bool,
     pub timeout: Option<Duration>,
 }

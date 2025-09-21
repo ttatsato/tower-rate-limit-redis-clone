@@ -8,17 +8,17 @@ use tower_rate_limit_redis::RateLimitLayer;
 #[tokio::test]
 async fn spans_have_key() {
     let (tester, _guard) = helper::tracing::set_subscriber();
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let key_resolver = UniqueKeyResolver::new();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(key_resolver.clone())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, extra).await;
+    client.assert_allowed_blocked(capacity, extra).await;
     tester.assert_spans_have_field("key", &key_resolver.key);
 }
 
@@ -26,17 +26,17 @@ async fn spans_have_key() {
 async fn non_utf8_key() {
     let (tester, _guard) = helper::tracing::set_subscriber();
     let (container, conn) = helper::next_redis_conn().await; // key not unique
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let key_resolver = NonUtf8KeyResolver::new();
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(key_resolver.clone())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, extra).await;
+    client.assert_allowed_blocked(capacity, extra).await;
     tester.assert_spans_have_field("key", &helper::tracing::format_bytes(&key_resolver.key));
     helper::rm_container(container, conn).await;
 }
@@ -44,33 +44,33 @@ async fn non_utf8_key() {
 #[tokio::test]
 async fn custom_key_resolve_events_in_span() {
     let (tester, _guard) = helper::tracing::set_subscriber();
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(TracingKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, extra).await;
-    tester.assert_n_events(limit + extra, EVENT_PARSING);
+    client.assert_allowed_blocked(capacity, extra).await;
+    tester.assert_n_events(capacity + extra, EVENT_PARSING);
 }
 
 #[tokio::test]
 async fn empty_key() {
     let (tester, _guard) = helper::tracing::set_subscriber();
     let (container, conn) = helper::next_redis_conn().await; // key not unique
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(EmptyKeyResolver)
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, extra).await;
+    client.assert_allowed_blocked(capacity, extra).await;
     tester.assert_spans_have_field("key", "");
     helper::rm_container(container, conn).await;
 }
@@ -81,8 +81,8 @@ async fn no_key() {
     let (container, conn) = helper::next_redis_conn().await; // key not unique
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(helper::rng())
-        .per(DEFAULT_DURATION)
+        .capacity(helper::rng())
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(NoKeyResolver)
         .build();
     let client = helper::start_app(layer).await;
@@ -96,16 +96,16 @@ async fn no_key() {
 #[tokio::test]
 async fn multiple_keys() {
     let (tester, _guard) = helper::tracing::set_subscriber();
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let key_resolver = MultiKeyResolver::new();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(key_resolver.clone())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, extra).await;
+    client.assert_allowed_blocked(capacity, extra).await;
     tester.assert_spans_have_field("key", &key_resolver.key[0]);
 }

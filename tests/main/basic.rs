@@ -5,8 +5,8 @@ use tower_rate_limit_redis::RateLimitLayer;
 async fn layer_works() {
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(u16::MAX)
-        .per(DEFAULT_DURATION)
+        .capacity(u16::MAX)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
@@ -15,30 +15,30 @@ async fn layer_works() {
 
 #[tokio::test]
 async fn too_many_requests() {
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, extra).await;
+    client.assert_allowed_blocked(capacity, extra).await;
 }
 
 #[tokio::test]
 async fn requests_refill() {
-    let limit = helper::rng();
-    let window = DEFAULT_DURATION;
+    let capacity = helper::rng();
+    let window = DEFAULT_DURATION * capacity.into();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, 0).await;
+    client.assert_allowed_blocked(capacity, 0).await;
     tokio::time::sleep(window).await;
-    client.assert_allowed_blocked(limit, 0).await;
+    client.assert_allowed_blocked(capacity, 0).await;
 }

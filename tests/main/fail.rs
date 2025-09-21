@@ -7,8 +7,8 @@ async fn fail_open_works_for_connection_closed() {
     let (container, conn) = helper::next_redis_conn().await;
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(1)
-        .per(DEFAULT_DURATION)
+        .capacity(1)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .fail_open(true)
         .build();
@@ -20,35 +20,35 @@ async fn fail_open_works_for_connection_closed() {
 #[tokio::test]
 async fn fail_open_works_for_redis_timeout() {
     let (container, conn) = helper::next_redis_conn().await;
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .fail_open(true)
         .build();
     let client = helper::start_app(layer).await;
     helper::redis_sleep(conn.clone(), TIMEOUT.as_secs() + 1);
-    client.assert_allowed_blocked(limit + extra, 0).await;
+    client.assert_allowed_blocked(capacity + extra, 0).await;
     helper::rm_container(container, conn).await;
 }
 
 #[tokio::test]
 async fn fail_open_does_not_pass_if_redis_is_alive() {
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .fail_open(true)
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, extra).await;
+    client.assert_allowed_blocked(capacity, extra).await;
 }
 
 #[tokio::test]
@@ -56,8 +56,8 @@ async fn fail_close_works() {
     let (container, conn) = helper::next_redis_conn().await;
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(1)
-        .per(DEFAULT_DURATION)
+        .capacity(1)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;

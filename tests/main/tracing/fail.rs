@@ -12,8 +12,8 @@ async fn emit_event_when_failed() {
     let sent = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(1)
-        .per(DEFAULT_DURATION)
+        .capacity(1)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
@@ -31,8 +31,8 @@ async fn failed_events_have_error_field() {
     let sent = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(1)
-        .per(DEFAULT_DURATION)
+        .capacity(1)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
@@ -50,8 +50,8 @@ async fn emit_event_when_failing_open() {
     let sent = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(1)
-        .per(DEFAULT_DURATION)
+        .capacity(1)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .fail_open(true)
         .build();
@@ -68,8 +68,8 @@ async fn emit_event_when_timed_out() {
     let sent = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(u16::MAX)
-        .per(DEFAULT_DURATION)
+        .capacity(u16::MAX)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .build();

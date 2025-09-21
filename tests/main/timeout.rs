@@ -6,8 +6,8 @@ use tower_rate_limit_redis::RateLimitLayer;
 async fn naturally_not_timed_out() {
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(u16::MAX)
-        .per(DEFAULT_DURATION)
+        .capacity(u16::MAX)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .build();
@@ -18,18 +18,18 @@ async fn naturally_not_timed_out() {
 #[tokio::test]
 async fn simulation_works() {
     let (container, conn) = helper::next_redis_conn().await;
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .build();
     let client = helper::start_app(layer).await;
     helper::redis_sleep(conn.clone(), TIMEOUT.as_secs() - 1);
-    client.assert_allowed_blocked(limit, extra).await;
+    client.assert_allowed_blocked(capacity, extra).await;
     helper::rm_container(container, conn).await;
 }
 
@@ -38,8 +38,8 @@ async fn timed_out() {
     let (container, conn) = helper::next_redis_conn().await;
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(u16::MAX)
-        .per(DEFAULT_DURATION)
+        .capacity(u16::MAX)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .build();
@@ -56,8 +56,8 @@ async fn do_not_time_out_if_no_timeout_is_set() {
     let (container, conn) = helper::next_redis_conn().await;
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(u16::MAX)
-        .per(DEFAULT_DURATION)
+        .capacity(u16::MAX)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;

@@ -74,14 +74,14 @@ where
         let check_future = {
             let mut conn = self.config.conn.clone();
             let key = key.clone();
-            let limit = self.config.limit;
-            let window = self.config.window;
+            let capacity = self.config.capacity;
+            let emission_interval = self.config.emission_interval;
 
             let fut = async move {
                 RATE_LIMIT_SCRIPT
                     .key(key)
-                    .arg(limit)
-                    .arg(window)
+                    .arg(capacity)
+                    .arg(emission_interval)
                     .invoke_async(&mut conn)
                     .await
             };

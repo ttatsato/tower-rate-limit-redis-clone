@@ -4,15 +4,15 @@ use tower_rate_limit_redis::RateLimitLayer;
 
 #[tokio::test]
 async fn retry_after_header_not_too_short() {
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(Duration::from_secs(1) * limit.into())
+        .capacity(capacity)
+        .emission_interval(Duration::from_secs(1) * capacity.into())
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, 0).await;
+    client.assert_allowed_blocked(capacity, 0).await;
     let resp = client.get_blocked().await;
     let retry_after = helper::get_header(resp, "retry-after");
     tokio::time::sleep(Duration::from_secs(retry_after.into())).await;
@@ -21,15 +21,15 @@ async fn retry_after_header_not_too_short() {
 
 #[tokio::test]
 async fn retry_after_header_not_too_long() {
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(Duration::from_secs(1) * limit.into())
+        .capacity(capacity)
+        .emission_interval(Duration::from_secs(1) * capacity.into())
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, 0).await;
+    client.assert_allowed_blocked(capacity, 0).await;
     let resp = client.get_blocked().await;
     let retry_after = helper::get_header(resp, "retry-after");
     tokio::time::sleep(Duration::from_secs_f32(

@@ -8,8 +8,8 @@ use tower_rate_limit_redis::RateLimitLayer;
 async fn limit_is_zero() {
     RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(0)
-        .per(Duration::from_millis(1))
+        .capacity(0)
+        .emission_interval(Duration::from_millis(1))
         .key_resolver(UniqueKeyResolver::new())
         .build();
 }
@@ -19,8 +19,8 @@ async fn limit_is_zero() {
 async fn window_is_zero() {
     RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(1)
-        .per(Duration::from_millis(0))
+        .capacity(1)
+        .emission_interval(Duration::from_millis(0))
         .key_resolver(UniqueKeyResolver::new())
         .build();
 }
@@ -30,8 +30,8 @@ async fn window_is_zero() {
 async fn window_is_shorter_than_one_ms() {
     RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(1)
-        .per(Duration::from_nanos(999))
+        .capacity(1)
+        .emission_interval(Duration::from_nanos(999))
         .key_resolver(UniqueKeyResolver::new())
         .build();
 }
@@ -41,8 +41,8 @@ async fn window_is_shorter_than_one_ms() {
 async fn window_is_loner_than_u32_max() {
     RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(1)
-        .per(Duration::from_millis(u32::MAX as u64 + 1))
+        .capacity(1)
+        .emission_interval(Duration::from_millis(u32::MAX as u64 + 1))
         .key_resolver(UniqueKeyResolver::new())
         .build();
 }
@@ -50,26 +50,26 @@ async fn window_is_loner_than_u32_max() {
 #[tokio::test]
 async fn overwrite_conn() {
     let (container, conn) = helper::next_redis_conn().await;
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
         .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
     helper::rm_container(container, conn).await;
-    client.assert_allowed_blocked(limit, extra).await;
+    client.assert_allowed_blocked(capacity, extra).await;
 }
 
 #[tokio::test]
 async fn overwrite_key_resolver() {
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(helper::rng())
-        .per(DEFAULT_DURATION)
+        .capacity(helper::rng())
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(FallibleKeyResolver::new(false))
         .key_resolver(FallibleKeyResolver::new(true))
         .build();
@@ -81,33 +81,33 @@ async fn overwrite_key_resolver() {
 
 #[tokio::test]
 async fn overwrite_limit() {
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(1)
-        .limit(limit)
-        .per(DEFAULT_DURATION)
+        .capacity(1)
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, extra).await;
+    client.assert_allowed_blocked(capacity, extra).await;
 }
 
 #[tokio::test]
 #[should_panic]
 async fn overwrite_window() {
-    let limit = helper::rng();
+    let capacity = helper::rng();
     let extra = helper::rng();
     let layer = RateLimitLayer::builder()
         .conn(helper::default_redis_conn().await)
-        .limit(limit)
-        .per(DEFAULT_DURATION)
-        .per(Duration::from_millis(0))
+        .capacity(capacity)
+        .emission_interval(DEFAULT_DURATION)
+        .emission_interval(Duration::from_millis(0))
         .key_resolver(UniqueKeyResolver::new())
         .build();
     let client = helper::start_app(layer).await;
-    client.assert_allowed_blocked(limit, extra).await;
+    client.assert_allowed_blocked(capacity, extra).await;
 }
 
 #[tokio::test]
@@ -115,8 +115,8 @@ async fn overwrite_fail_open_with_false() {
     let (container, conn) = helper::next_redis_conn().await;
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(1)
-        .per(DEFAULT_DURATION)
+        .capacity(1)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .fail_open(true)
         .fail_open(false)
@@ -133,8 +133,8 @@ async fn overwrite_timeout() {
     let (container, conn) = helper::next_redis_conn().await;
     let layer = RateLimitLayer::builder()
         .conn(conn.clone())
-        .limit(u16::MAX)
-        .per(DEFAULT_DURATION)
+        .capacity(u16::MAX)
+        .emission_interval(DEFAULT_DURATION)
         .key_resolver(UniqueKeyResolver::new())
         .timeout(TIMEOUT)
         .timeout(TIMEOUT + Duration::from_secs(2))

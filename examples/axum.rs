@@ -36,8 +36,8 @@ async fn main() -> io::Result<()> {
     let layer = RateLimitLayer::builder()
         .conn(conn)
         .key_resolver(BearerTokenResolver)
-        .limit(5)
-        .per(Duration::from_secs(10))
+        .capacity(5)
+        .emission_interval(Duration::from_secs(10))
         .timeout(Duration::from_millis(300))
         .build();
 

@@ -19,7 +19,7 @@ use reqwest::Response;
 use std::time::Duration;
 use tower_rate_limit_redis::{KeyResolver, RateLimitLayer};
 
-pub const DEFAULT_DURATION: Duration = Duration::from_secs(1);
+pub const DEFAULT_DURATION: Duration = Duration::from_millis(100);
 
 pub async fn start_app<K>(rate_limit_layer: RateLimitLayer<K>) -> TestClient
 where
