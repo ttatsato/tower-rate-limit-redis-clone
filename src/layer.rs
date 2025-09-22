@@ -3,7 +3,7 @@ use redis::aio::MultiplexedConnection;
 use std::time::Duration;
 use tower::Layer;
 
-/// Enforces the number of requests the underlying service can handle over a period of time.
+/// Enforces rate limit on the underlying service.
 ///
 /// Construct using [`RateLimitLayerBuilder::build`], with the builder obtained from [`RateLimitLayer::builder`].
 #[derive(Debug, Clone)]
@@ -45,10 +45,10 @@ where
 /// Builder for [`RateLimitLayer`].
 ///
 /// Uses const generics to enforce these required fields are set at compile time:
-/// - `conn`
-/// - `key_resolver`
-/// - `capacity`
-/// - `emission_interval`
+/// - [`conn`](Self::conn)
+/// - [`key_resolver`](Self::key_resolver)
+/// - [`capacity`](Self::capacity)
+/// - [`emission_interval`](Self::emission_interval)
 ///
 /// Each method consumes `self` and returns a new builder.
 /// Clone the builder first if you need to branch configurations.
@@ -130,7 +130,7 @@ where
 
     /// Sets the emission interval.
     ///
-    /// Panics if the duration is less than 1ms or greater than `u32::MAX` milliseconds.
+    /// Panics if the duration is less than 1 or greater than `u32::MAX` milliseconds.
     pub fn emission_interval(
         self,
         emission_interval: Duration,
