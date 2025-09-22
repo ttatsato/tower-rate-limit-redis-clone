@@ -1,5 +1,5 @@
 //! ## Overview
-//! A rate-limiting middleware for Tower using Redis as the data store.
+//! A rate-limiting middleware for Tower that uses Redis as the data store.
 //!
 //! Rate limiting is based on the [GCRA](https://liliace.dev/posts/intuition-of-the-gcra),
 //! which allows one request every [`emission_interval`], with unused allowance accumulating up to [`capacity`] to allow bursts.
