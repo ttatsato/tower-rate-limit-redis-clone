@@ -7,7 +7,7 @@ rust-version = "1.85"
 description = "A rate-limiting middleware for Tower that uses Redis as the data store"
 repository = "https://sr.ht/~liliace/tower-rate-limit-redis/"
 license = "MPL-2.0"
-keywords = ["tower", "rate-limit", "redis"]
+keywords = ["rate-limit", "redis", "tower"]
 categories = ["web-programming::http-server"]
 include = ["examples", "scripts", "src", "LICENSE", "README.md"]
 
