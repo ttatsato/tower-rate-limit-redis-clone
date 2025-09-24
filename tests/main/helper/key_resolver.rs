@@ -19,7 +19,7 @@ impl KeyResolver for UniqueKeyResolver {
     type Key = String;
     type ErrorBody = Body;
 
-    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, Response<Self::ErrorBody>> {
         Ok(self.key.clone())
     }
 }
@@ -41,7 +41,7 @@ impl KeyResolver for NonUtf8KeyResolver {
     type Key = Vec<u8>;
     type ErrorBody = Body;
 
-    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, Response<Self::ErrorBody>> {
         Ok(self.key.clone())
     }
 }
@@ -53,7 +53,7 @@ impl KeyResolver for FailingKeyResolver {
     type Key = Vec<u8>;
     type ErrorBody = Body;
 
-    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, Response<Self::ErrorBody>> {
         let mut res = Response::new(Body::from(()));
         *res.status_mut() = StatusCode::IM_A_TEAPOT;
         Err(res)
@@ -67,7 +67,7 @@ impl KeyResolver for EmptyKeyResolver {
     type Key = Vec<u8>;
     type ErrorBody = Body;
 
-    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, Response<Self::ErrorBody>> {
         Ok(vec![]) // .to_redis_args() -> [[]]
     }
 }
@@ -90,7 +90,7 @@ impl KeyResolver for NoKeyResolver {
     type Key = EmptyRedisArgs;
     type ErrorBody = Body;
 
-    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, Response<Self::ErrorBody>> {
         Ok(EmptyRedisArgs) // .to_redis_args() -> []
     }
 }
@@ -112,7 +112,7 @@ impl KeyResolver for MultiKeyResolver {
     type Key = Vec<String>;
     type ErrorBody = Body;
 
-    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, Response<Self::ErrorBody>> {
         Ok(self.key.clone())
     }
 }
@@ -134,7 +134,7 @@ impl KeyResolver for FallibleKeyResolver {
     type Key = String;
     type ErrorBody = Body;
 
-    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+    fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, Response<Self::ErrorBody>> {
         self.key.clone().ok_or_else(|| {
             let mut res = Response::new(Body::from(()));
             *res.status_mut() = StatusCode::IM_A_TEAPOT;
@@ -164,7 +164,7 @@ pub mod tracing {
         type Key = String;
         type ErrorBody = Body;
 
-        fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, http::Response<Self::ErrorBody>> {
+        fn key<T>(&self, _req: &Request<T>) -> Result<Self::Key, Response<Self::ErrorBody>> {
             event!(EVENT_PARSING.1, "{}", EVENT_PARSING.0);
             Ok(self.key.clone())
         }
