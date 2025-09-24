@@ -1,4 +1,7 @@
 # tower-rate-limit-redis
+[![crates.io](https://img.shields.io/crates/v/tower-rate-limit-redis)](https://crates.io/crates/tower-rate-limit-redis)
+[![Documentation](https://img.shields.io/docsrs/tower-rate-limit-redis)](https://docs.rs/tower-rate-limit-redis)
+
 A rate-limiting middleware for Tower that uses Redis as the data store.
 
 ## Development setup
