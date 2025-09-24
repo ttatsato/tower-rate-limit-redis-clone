@@ -10,4 +10,4 @@ A rate-limiting middleware for Tower that uses Redis as the data store.
 
 ## License
 This project is licensed under [MPL-2.0](https://www.mozilla.org/en-US/MPL/2.0/),
-except for `scripts/rate_limit.lua` which is licensed under [MIT](https://opensource.org/license/mit).
+except for `scripts/rate_limit.lua`, which is licensed under [MIT](https://opensource.org/license/mit).
