@@ -13,6 +13,8 @@
 //! [`capacity`]: RateLimitLayerBuilder::capacity
 //!
 //! ## Features
+//! Exactly one of the tokio and smol features must be enabled.
+//!
 //! Name | Default | Description
 //! ---|---|---
 //! tokio | x | Use the Tokio runtime
