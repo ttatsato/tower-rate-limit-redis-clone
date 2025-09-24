@@ -26,6 +26,7 @@ tracing = { version = "0.1.36", optional = true }
 
 [dev-dependencies]
 axum = { version = "0.8.0", default-features = false, features = ["tokio", "http1"] }
+dotenvy = "0.15.7"
 futures = { version = "0.3.0", default-features = false }
 nanoid = "0.4.0"
 podi = "0.3.0"

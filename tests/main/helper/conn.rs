@@ -1,18 +1,28 @@
 use crate::helper::container::KvContainer;
 use redis::{AsyncTypedCommands, Client, aio::MultiplexedConnection};
 use std::{
-    sync::atomic::{AtomicU16, Ordering},
+    env,
+    sync::{
+        LazyLock,
+        atomic::{AtomicU16, Ordering},
+    },
     time::Duration,
 };
 use tokio::sync::OnceCell;
 
 static REDIS_CLIENT: OnceCell<Client> = OnceCell::const_new();
-const DEFAULT_REDIS_PORT: u16 = 16379;
-static NEXT_PORT: AtomicU16 = AtomicU16::new(28380);
+static STARTING_REDIS_PORT: LazyLock<u16> = LazyLock::new(|| {
+    dotenvy::dotenv().ok();
+    env::var("STARTING_REDIS_PORT")
+        .ok()
+        .and_then(|s| s.parse::<u16>().ok())
+        .expect("STARTING_REDIS_PORT is undefined")
+});
+static NEXT_PORT: LazyLock<AtomicU16> = LazyLock::new(|| AtomicU16::new(*STARTING_REDIS_PORT + 1));
 
 pub async fn default_redis_conn() -> MultiplexedConnection {
     let client = REDIS_CLIENT
-        .get_or_init(|| async { new_redis_client(DEFAULT_REDIS_PORT).await.1 })
+        .get_or_init(|| async { new_redis_client(*STARTING_REDIS_PORT).await.1 })
         .await;
     return get_conn(client).await;
 }

@@ -2,7 +2,8 @@
 A rate-limiting middleware for Tower that uses Redis as the data store.
 
 ## Development setup
-- `podman` is required to spawn Redis servers in tests.
+`podman` is required to spawn Redis servers for tests,
+which run on the port set by the `STARTING_REDIS_PORT` environment variable and the 16 subsequent ports.
 
 ## Similar crate
 - [tower-governor](https://docs.rs/crate/tower_governor/latest): uses the same algorithm but stores data in application memory.
