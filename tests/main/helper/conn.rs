@@ -7,7 +7,7 @@ use std::{
 use tokio::sync::OnceCell;
 
 static REDIS_CLIENT: OnceCell<Client> = OnceCell::const_new();
-pub const DEFAULT_REDIS_PORT: u16 = 16379;
+const DEFAULT_REDIS_PORT: u16 = 16379;
 static NEXT_PORT: AtomicU16 = AtomicU16::new(28380);
 
 pub async fn default_redis_conn() -> MultiplexedConnection {
