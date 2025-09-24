@@ -22,7 +22,7 @@ pub enum ResponseFuture<F, ErrorBody> {
         check_result: Option<RateLimitStatus>,
         fail_open: bool,
         #[cfg(feature = "tracing")]
-        key_span: Span,
+        span: Span,
     },
     Ready(Option<Response<ErrorBody>>),
 }
@@ -36,7 +36,7 @@ impl<F, ErrorBody> ResponseFuture<F, ErrorBody> {
         inner: F,
         timeout_future: TimeoutFuture,
         fail_open: bool,
-        #[cfg(feature = "tracing")] key_span: Span,
+        #[cfg(feature = "tracing")] span: Span,
     ) -> Self {
         Self::Pending {
             inner,
@@ -44,7 +44,7 @@ impl<F, ErrorBody> ResponseFuture<F, ErrorBody> {
             check_result: None,
             fail_open,
             #[cfg(feature = "tracing")]
-            key_span,
+            span,
         }
     }
 }
@@ -69,7 +69,7 @@ where
                 check_result,
                 fail_open,
                 #[cfg(feature = "tracing")]
-                key_span,
+                span,
             } => {
                 if check_result.is_none() {
                     match ready!(timeout_future.poll(cx)) {
@@ -80,20 +80,20 @@ where
                             if match other {
                                 Some(Err(e)) => {
                                     #[cfg(feature = "tracing")]
-                                    key_span.in_scope(
+                                    span.in_scope(
                                         || error!(error = %e, "failed to check rate limit status"),
                                     );
                                     *fail_open && should_fail_open(&e)
                                 }
                                 None => {
                                     #[cfg(feature = "tracing")]
-                                    key_span.in_scope(|| error!("timed out"));
+                                    span.in_scope(|| error!("timed out"));
                                     *fail_open
                                 }
                                 _ => unreachable!(),
                             } {
                                 #[cfg(feature = "tracing")]
-                                key_span.in_scope(|| info!("failing open"));
+                                span.in_scope(|| info!("failing open"));
                                 *check_result = Some((true, 0))
                             } else {
                                 return Poll::Ready(Ok(respond(StatusCode::INTERNAL_SERVER_ERROR)));
@@ -108,7 +108,7 @@ where
                     inner.poll(cx)
                 } else {
                     #[cfg(feature = "tracing")]
-                    key_span.in_scope(|| info!(retry_after, "rate limit exceeded"));
+                    span.in_scope(|| info!(retry_after, "rate limit exceeded"));
                     let mut resp = respond(StatusCode::TOO_MANY_REQUESTS);
                     resp.headers_mut().insert(RETRY_AFTER, retry_after.into());
                     Poll::Ready(Ok(resp))

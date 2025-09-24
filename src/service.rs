@@ -57,11 +57,11 @@ where
 
     fn call(&mut self, req: Request<ReqBody>) -> Self::Future {
         #[cfg(feature = "tracing")]
-        let key_span = info_span!("rate limit check", key = Empty);
+        let span = info_span!("rate limit check", key = Empty);
 
         let key = {
             #[cfg(feature = "tracing")]
-            let _key_span_guard = key_span.enter();
+            let _span_guard = span.enter();
             match self.config.key_resolver.key(&req) {
                 Ok(key) => key,
                 Err(res) => return ResponseFuture::ready(res),
@@ -69,7 +69,7 @@ where
         };
 
         #[cfg(feature = "tracing")]
-        crate::record_key(&key_span, key.clone());
+        crate::record_key(&span, key.clone());
 
         let check_future = {
             let mut conn = self.config.conn.clone();
@@ -107,7 +107,7 @@ where
             self.inner.call(req),
             check_future,
             self.config.fail_open,
-            key_span,
+            span,
         )
     }
 }
