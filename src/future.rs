@@ -1,7 +1,7 @@
 use futures::future::BoxFuture;
 use http::{Response, StatusCode, header::RETRY_AFTER};
 use pin_project::pin_project;
-use redis::{ErrorKind, RedisError, RedisResult};
+use redis::RedisResult;
 use std::{
     pin::Pin,
     task::{Context, Poll, ready},
@@ -77,21 +77,22 @@ where
                             *check_result = Some(res);
                         }
                         other => {
-                            if match other {
+                            #[cfg(not(feature = "tracing"))]
+                            let _ = other;
+                            #[cfg(feature = "tracing")]
+                            match other {
                                 Some(Err(e)) => {
-                                    #[cfg(feature = "tracing")]
                                     span.in_scope(
                                         || error!(error = %e, "failed to check rate limit status"),
                                     );
-                                    *fail_open && should_fail_open(&e)
                                 }
                                 None => {
                                     #[cfg(feature = "tracing")]
                                     span.in_scope(|| error!("timed out"));
-                                    *fail_open
                                 }
                                 _ => unreachable!(),
-                            } {
+                            }
+                            if *fail_open {
                                 #[cfg(feature = "tracing")]
                                 span.in_scope(|| info!("failing open"));
                                 *check_result = Some((true, 0))
@@ -125,23 +126,4 @@ where
     let mut res = Response::new(B::default());
     *res.status_mut() = status_code;
     res
-}
-
-fn should_fail_open(err: &RedisError) -> bool {
-    matches!(
-        err.kind(),
-        ErrorKind::IoError
-            | ErrorKind::ClusterDown
-            | ErrorKind::MasterDown
-            | ErrorKind::BusyLoadingError
-            | ErrorKind::ClusterConnectionNotFound
-            | ErrorKind::NoValidReplicasFoundBySentinel
-            | ErrorKind::MasterNameNotFoundBySentinel
-            | ErrorKind::EmptySentinelList
-            | ErrorKind::TryAgain
-            | ErrorKind::Ask
-            | ErrorKind::Moved
-            | ErrorKind::ResponseError
-            | ErrorKind::ParseError
-    )
 }

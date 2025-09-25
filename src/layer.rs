@@ -155,7 +155,7 @@ where
         }
     }
 
-    /// Sets whether to allow requests if Redis is unavailable.
+    /// Sets whether to allow requests when Redis queries fail.
     ///
     /// Defaults to `false`.
     pub fn fail_open(
