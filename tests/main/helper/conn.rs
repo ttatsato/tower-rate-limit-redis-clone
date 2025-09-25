@@ -24,7 +24,7 @@ pub async fn default_redis_conn() -> MultiplexedConnection {
     let client = REDIS_CLIENT
         .get_or_init(|| async { new_redis_client(*STARTING_REDIS_PORT).await.1 })
         .await;
-    return get_conn(client).await;
+    get_conn(client).await
 }
 
 pub async fn next_redis_conn() -> (KvContainer, MultiplexedConnection) {
