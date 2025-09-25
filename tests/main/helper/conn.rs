@@ -45,11 +45,7 @@ async fn new_redis_client(port: u16) -> (KvContainer, Client) {
 
 pub async fn rm_container(container: KvContainer, mut conn: MultiplexedConnection) {
     container.remove().unwrap();
-    loop {
-        let res = conn.ping().await;
-        if res.is_err() {
-            break;
-        }
+    while conn.ping().await.is_ok() {
         tokio::time::sleep(Duration::from_millis(100)).await;
     }
 }
