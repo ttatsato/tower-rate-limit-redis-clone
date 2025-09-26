@@ -8,7 +8,8 @@ A Redis-backed rate-limiting middleware for Tower using [redis-rs](https://crate
 `podman` is required to spawn Redis servers for tests,
 which run on the port set by the `STARTING_REDIS_PORT` environment variable and the 16 subsequent ports.
 
-## Similar crate
+## Similar crates
+- [tower-rate-limit-fred](https://crates.io/crates/tower-rate-limit-fred): the same crate but with [Fred](https://crates.io/crates/fred) instead of redis-rs
 - [tower-governor](https://docs.rs/crate/tower_governor/latest): uses the same algorithm but stores data in application memory.
   You might prefer this if your application runs on a single node.
 
