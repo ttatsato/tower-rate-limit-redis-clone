@@ -37,7 +37,7 @@ async fn main() -> io::Result<()> {
         .conn(conn)
         .key_resolver(BearerTokenResolver)
         .capacity(5)
-        .emission_interval(Duration::from_secs(10))
+        .emission_interval(Duration::from_secs(2))
         .timeout(Duration::from_millis(300))
         .build();
 
