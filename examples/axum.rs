@@ -43,7 +43,7 @@ async fn main() -> io::Result<()> {
 
     let router = Router::new()
         .route("/", get(|| async { StatusCode::NO_CONTENT }))
-        .layer(layer);
+        .route_layer(layer);
 
     axum::serve(listener, router)
         .with_graceful_shutdown(async {}) // shut down the server so the test terminates lol

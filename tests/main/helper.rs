@@ -34,7 +34,7 @@ where
                 StatusCode::NO_CONTENT
             }),
         )
-        .layer(rate_limit_layer);
+        .route_layer(rate_limit_layer);
     let listener = tokio::net::TcpListener::bind("localhost:0").await.unwrap();
     let port = listener.local_addr().unwrap().port();
     let app = axum::serve(listener, router);
