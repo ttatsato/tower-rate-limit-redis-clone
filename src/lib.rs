@@ -4,6 +4,15 @@
 //! Rate limiting is based on the [GCRA](https://liliace.dev/posts/intuition-of-the-gcra),
 //! which allows one request every [`emission_interval`], with unused allowance accumulating up to [`capacity`] to allow bursts.
 //!
+//! ## Required permissions
+//! Besides the commands redis-rs internally calls for all connections,
+//! this crate additionally uses the following commands:
+//! - [`EVALSHA`](https://valkey.io/commands/evalsha/)
+//! - [`GET`](https://valkey.io/commands/get/)
+//! - [`SCRIPT LOAD`](https://valkey.io/commands/script-load/)
+//! - [`SET`](https://valkey.io/commands/set/)
+//! - [`TIME`](https://valkey.io/commands/time/)
+//!
 //! ## Limitations
 //! All of [Redis](https://redis.io/), [Valkey](https://valkey.io/), and [Redict](https://redict.io/) currently embed [Lua](https://www.lua.org/) 5.1.
 //! Until they upgrade it to 5.3 or later, integers are stored as doubles, which start losing precision beyond 2^53.
