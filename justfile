@@ -21,4 +21,4 @@ test:
 lint:
 	cargo fmt
 	cargo clippy --features tracing
-	cargo clippy --no-default-features --features smol,tracing
+	cargo clippy --no-default-features --features smol,tracing -- -W clippy::all
